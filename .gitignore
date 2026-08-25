@@ -1,0 +1,34 @@
+# Node.js
+node_modules/
+
+# Java
+target/
+
+# IDEs
+.idea/
+*.iml
+
+# Logs
+logs/
+
+# Environment files
+.env*
+application-local.properties
+application-*.local.properties
+
+# Build artefacts
+build/
+/dist/
+
+# OS artefacts
+.DS_Store
+Thumbs.db
+
+# Maven local cache
+.m2/
+
+# VS Code
+.vscode/
+
+# TypeScript generated files
+*.tsbuildinfo

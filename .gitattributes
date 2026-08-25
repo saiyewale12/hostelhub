@@ -1,0 +1,5 @@
+## .gitattributes
+* text=auto
+*.java eol=lf
+*.ts eol=lf
+*.js eol=lf
