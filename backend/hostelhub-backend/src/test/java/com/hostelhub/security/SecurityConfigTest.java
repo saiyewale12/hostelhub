@@ -55,7 +55,7 @@ class SecurityConfigTest {
         testHostel = new Hostel("Sunrise Hostel", "info@sunrise.com", "9876543210", "123 Main St");
         testHostel.setId(1L);
 
-        adminUser = new User("Admin", "admin@example.com", "$2a$10$hashedpassword", "1111111111", "ADMIN");
+        adminUser = new User("Super Admin", "admin@example.com", "$2a$10$hashedpassword", "1111111111", "SUPER_ADMIN");
         adminUser.setId(1L);
         adminUser.setHostel(testHostel);
         adminToken = jwtService.generateToken(adminUser);
@@ -161,6 +161,14 @@ class SecurityConfigTest {
         when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(ownerUser));
 
         mockMvc.perform(delete("/api/users/1")
+                .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isForbidden());
+    }
+    @Test
+    void testOwnerCannotListAllUsers_Returns403() throws Exception {
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(ownerUser));
+
+        mockMvc.perform(get("/api/users")
                 .header("Authorization", "Bearer " + ownerToken))
                 .andExpect(status().isForbidden());
     }

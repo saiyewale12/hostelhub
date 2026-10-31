@@ -7,6 +7,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -77,6 +78,13 @@ public class GlobalExceptionHandler {
                 "Malformed or unreadable JSON request body."
         );
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatusException(ResponseStatusException ex) {
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        ErrorResponse error = new ErrorResponse(status.value(), status.getReasonPhrase(), ex.getReason() == null ? status.getReasonPhrase() : ex.getReason());
+        return new ResponseEntity<>(error, status);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

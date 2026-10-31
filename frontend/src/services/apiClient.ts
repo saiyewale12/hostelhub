@@ -36,6 +36,7 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401) {
       // Token expired or invalid — clear storage (login page will redirect)
       localStorage.removeItem('auth');
+      window.dispatchEvent(new Event('hostelhub:session-expired'));
     }
     return Promise.reject(error);
   },

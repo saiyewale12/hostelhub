@@ -6,7 +6,10 @@ export default defineConfig({
     server: {
         port: 5173,
         proxy: {
-        // Optional dev proxy — Axios base URL handles this, but keeping as fallback
+            '/api': {
+                target: 'http://localhost:8080',
+                changeOrigin: true,
+            },
         },
     },
 });

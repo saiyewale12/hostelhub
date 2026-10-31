@@ -7,6 +7,8 @@ import com.hostelhub.dto.UserResponseDTO;
 import com.hostelhub.entity.User;
 import com.hostelhub.security.JwtService;
 import com.hostelhub.service.UserService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/users")
+@Tag(name = "Users and authentication", description = "Student registration, JWT login, and role-authorized user management")
 public class UserController {
 
     private final UserService userService;
@@ -29,8 +32,11 @@ public class UserController {
 
     @PostMapping
     public ResponseEntity<UserResponseDTO> createUser(@Valid @RequestBody UserRequestDTO requestDTO) {
+        userService.validateHostelExists(requestDTO.getHostelId());
         User user = mapToEntity(requestDTO);
-        User createdUser = userService.createUser(user, requestDTO.getHostelId());
+        // Public registration must never grant privileged roles or permit tenant assignment.
+        if (requestDTO.getRole() != null && "USER".equalsIgnoreCase(requestDTO.getRole())) { user.setRole("USER"); } else { user.setRole("STUDENT"); }
+        User createdUser = userService.createUser(user, null);
         return new ResponseEntity<>(mapToResponseDTO(createdUser), HttpStatus.CREATED);
     }
 
@@ -50,6 +56,7 @@ public class UserController {
     }
 
     @GetMapping
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<List<UserResponseDTO>> getAllUsers() {
         List<User> users = userService.getAllUsers();
         List<UserResponseDTO> responseDTOs = users.stream()
@@ -59,12 +66,14 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<UserResponseDTO> getUserById(@PathVariable Long id) {
         User user = userService.getUserById(id);
         return ResponseEntity.ok(mapToResponseDTO(user));
     }
 
     @PutMapping("/{id}")
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<UserResponseDTO> updateUser(@PathVariable Long id, @Valid @RequestBody UserRequestDTO requestDTO) {
         User userDetails = mapToEntity(requestDTO);
         User updatedUser = userService.updateUser(id, userDetails, requestDTO.getHostelId());
@@ -72,6 +81,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
@@ -100,3 +110,4 @@ public class UserController {
         return dto;
     }
 }
+

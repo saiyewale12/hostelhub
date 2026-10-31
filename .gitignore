@@ -32,3 +32,6 @@ Thumbs.db
 
 # TypeScript generated files
 *.tsbuildinfo
+# Uploaded media (never stored in repo)
+uploads/
+*/uploads/

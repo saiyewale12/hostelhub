@@ -55,11 +55,11 @@ class TenantIsolationTest {
         hostelB = new Hostel("Hostel B", "hostelb@example.com", "2222222222", "Address B");
         hostelB.setId(202L);
 
-        userA = new User("User A", "usera@example.com", "$2a$10$hashedpassword", "1111111111", "ADMIN");
+        userA = new User("Owner A", "usera@example.com", "$2a$10$hashedpassword", "1111111111", "OWNER");
         userA.setId(1L);
         userA.setHostel(hostelA);
 
-        userB = new User("User B", "userb@example.com", "$2a$10$hashedpassword", "2222222222", "ADMIN");
+        userB = new User("Owner B", "userb@example.com", "$2a$10$hashedpassword", "2222222222", "OWNER");
         userB.setId(2L);
         userB.setHostel(hostelB);
 
@@ -97,7 +97,7 @@ class TenantIsolationTest {
         when(userRepository.findByEmail("usera@example.com")).thenReturn(Optional.of(userA));
         when(userRepository.findById(2L)).thenReturn(Optional.of(userB));
 
-        String updateJson = "{\"name\":\"Updated User B\",\"email\":\"userb@example.com\",\"password\":\"newpassword\",\"phone\":\"2222222222\",\"role\":\"ADMIN\",\"hostelId\":202}";
+        String updateJson = "{\"name\":\"Updated User B\",\"email\":\"userb@example.com\",\"password\":\"newpassword\",\"phone\":\"2222222222\",\"role\":\"OWNER\",\"hostelId\":202}";
 
         mockMvc.perform(put("/api/users/2")
                 .header("Authorization", "Bearer " + tokenUserA)
@@ -123,7 +123,7 @@ class TenantIsolationTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(userA));
 
         // Attempting to change hostelId to Hostel B (202L) in body while authenticated as User A (Hostel A - 101L)
-        String updateJson = "{\"name\":\"User A\",\"email\":\"usera@example.com\",\"password\":\"newpassword\",\"phone\":\"1111111111\",\"role\":\"ADMIN\",\"hostelId\":202}";
+        String updateJson = "{\"name\":\"User A\",\"email\":\"usera@example.com\",\"password\":\"newpassword\",\"phone\":\"1111111111\",\"role\":\"OWNER\",\"hostelId\":202}";
 
         mockMvc.perform(put("/api/users/1")
                 .header("Authorization", "Bearer " + tokenUserA)

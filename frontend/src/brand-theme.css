@@ -1,0 +1,422 @@
+/* Application-wide brand layer for legacy page-specific CSS. */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.auth-page-shell {
+  background: var(--color-background);
+}
+
+.auth-page-shell::before,
+.auth-page-shell::after {
+  background: rgb(var(--color-primary-rgb) / 0.06);
+}
+
+.auth-hero-panel {
+  background: var(--color-surface-muted);
+}
+
+.auth-hero-panel::before {
+  background: linear-gradient(90deg, rgb(var(--color-surface-muted-rgb) / 0.96), rgb(var(--color-surface-muted-rgb) / 0.72));
+}
+
+.auth-badge,
+.auth-form-icon {
+  color: var(--color-primary);
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.auth-title,
+.auth-title span,
+.auth-form-card h2,
+.auth-form-card a {
+  color: var(--color-primary);
+}
+
+.auth-title span {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+.auth-form-card {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: 0 20px 55px rgb(var(--color-text-primary-rgb) / 0.10);
+  backdrop-filter: none;
+}
+
+.auth-form-icon {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.auth-form-card input:focus,
+.auth-form-card select:focus,
+.auth-form-card textarea:focus {
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 3px rgb(var(--color-primary-rgb) / 0.14);
+}
+
+/* Shared public page surfaces and type hierarchy. */
+.discovery-home,
+.hostel-discovery-page,
+.hostel-detail-page,
+.about-page,
+.feature-page {
+  background: var(--color-background);
+  color: var(--color-text-primary);
+}
+
+.discovery-home {
+  --dh-blue: var(--color-primary);
+  --dh-navy: var(--color-primary-active);
+  --dh-ink: var(--color-text-primary);
+  --dh-muted: var(--color-text-secondary);
+  --dh-line: var(--color-border);
+}
+
+.discovery-hero,
+.hostel-discovery-hero {
+  background: var(--color-background);
+}
+
+.discovery-hero::before {
+  opacity: 0.2;
+  background-image: radial-gradient(circle at 8% 35%, var(--color-surface-muted) 0 2px, transparent 3px),
+    radial-gradient(ellipse at 9% 68%, rgb(var(--color-primary-rgb) / 0.08) 0 9%, transparent 10%),
+    radial-gradient(ellipse at 93% 18%, rgb(var(--color-primary-rgb) / 0.07) 0 11%, transparent 12%);
+}
+
+.discovery-eyebrow,
+.discovery-kicker,
+.discovery-hero-copy h1 span,
+.discovery-text-link,
+.discovery-small-link,
+.discovery-live-stats strong,
+.hostel-trust-pill,
+.hostel-trust-item span,
+.hostel-kicker,
+.hostel-view-all-link,
+.hostel-details-link,
+.hostel-details-link:hover,
+.hostel-state-icon,
+.hostel-detail-backlink a,
+.hostel-detail-info .hostel-kicker {
+  color: var(--color-primary);
+}
+
+.discovery-hero-copy h1,
+.discovery-section-heading h2,
+.discovery-cta-copy h2,
+.discovery-final-cta h2,
+.discovery-benefit h2,
+.discovery-room-modal h2,
+.hostel-copy-block h1,
+.hostel-listing-header h2,
+.hostel-card-body h3,
+.hostel-state-card h3,
+.hostel-detail-info h1 {
+  color: var(--color-text-primary);
+}
+
+.discovery-hero-copy h1 span {
+  color: var(--color-primary);
+}
+
+.discovery-button.primary,
+.discovery-newsletter button,
+.hostel-search-button,
+.hostel-state-button,
+.catalog-primary-btn,
+.about-primary-btn {
+  background: var(--color-primary);
+  color: var(--color-surface);
+  border-color: var(--color-primary);
+}
+
+.discovery-button.primary:hover,
+.discovery-newsletter button:hover,
+.hostel-search-button:hover,
+.hostel-state-button:hover,
+.catalog-primary-btn:hover,
+.about-primary-btn:hover {
+  background: var(--color-primary-hover);
+}
+
+.discovery-button.secondary,
+.hostel-filter-panel-inner,
+.discovery-search,
+.hostel-filter-field,
+.discovery-benefit,
+.discovery-property-card,
+.discovery-room-card,
+.discovery-empty,
+.discovery-state,
+.discovery-review-empty,
+.discovery-room-modal,
+.hostel-card,
+.hostel-state-card,
+.hostel-detail-info,
+.hostel-detail-contact,
+.feature-card,
+.about-purpose-card,
+.about-stat-card,
+.about-serve-card,
+.about-benefit-card {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.discovery-search-field:focus-within,
+.hostel-filter-field:focus-within,
+.discovery-search-field:focus-within input,
+.hostel-search-button:focus-visible,
+.discovery-button:focus-visible,
+.hostel-state-button:focus-visible {
+  border-color: var(--color-focus);
+  outline-color: var(--color-focus);
+  box-shadow: 0 0 0 3px rgb(var(--color-primary-rgb) / 0.13);
+}
+
+.discovery-search-field,
+.discovery-category-row button,
+.hostel-amenities-row span,
+.hostel-trust-item,
+.hostel-listing-placeholder,
+.hostel-state-icon,
+.discovery-empty > span,
+.discovery-state > span,
+.room-modal-facts span {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.rooms-section,
+.discovery-reviews {
+  background: var(--color-surface-muted);
+}
+
+.discovery-category-row button.selected {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.discovery-cta-section,
+.discovery-cta-section .discovery-cta-copy h2,
+.feature-cta {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+
+.discovery-footer,
+.discovery-footer-grid,
+.discovery-footer-bottom {
+  background: var(--color-primary-active);
+  border-color: rgb(var(--color-surface-rgb) / 0.2);
+}
+
+.discovery-logo span {
+  background: var(--color-background);
+  color: var(--color-primary);
+}
+
+.hostel-card-footer strong,
+.hostel-details-meta,
+.hostel-location,
+.hostel-copy-block p,
+.hostel-subtitle,
+.hostel-state-card p,
+.discovery-home p,
+.discovery-data-note,
+.discovery-empty p,
+.discovery-state p {
+  color: var(--color-text-secondary);
+}
+
+.hostel-price-input-wrap input {
+  accent-color: var(--color-primary);
+}
+
+.hostel-verified-badge {
+  color: var(--color-primary);
+  border: 1px solid var(--color-border);
+}
+
+.hostel-favorite-button.is-favorite,
+.favorite-button.is-favorite {
+  background: var(--color-primary-50, var(--color-surface-muted));
+  color: var(--color-primary);
+}
+
+.hostel-rating,
+.property-live,
+.room-available-badge {
+  /* Keep semantic availability/ratings distinct from the primary action color. */
+  border: 1px solid var(--color-border);
+}
+
+.hostel-detail-loading {
+  color: var(--color-text-secondary);
+}
+
+.hostel-detail-hero {
+  background: var(--color-background);
+}
+
+.hostel-detail-image-wrap {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.hostel-detail-contact {
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+/* About and feature marketing sections use wine as a restrained hero accent. */
+.about-hero-shell,
+.catalog-hero,
+.feature-hero {
+  background: var(--color-primary);
+}
+
+.about-hero-shell,
+.about-hero-shell h1,
+.about-hero-shell p,
+.about-hero-shell strong,
+.about-hero-shell small,
+.catalog-hero,
+.catalog-hero h1,
+.catalog-hero h2,
+.catalog-hero p,
+.feature-hero,
+.feature-hero h1,
+.feature-hero h2,
+.feature-hero p {
+  color: var(--color-surface);
+}
+
+.about-hero-shell .about-hero-copy h1,
+.about-hero-shell .about-hero-copy h1 span,
+.catalog-hero .catalog-hero-copy h1,
+.catalog-hero .catalog-hero-copy h1 span {
+  color: var(--color-surface);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+.about-hero-shell .about-tag,
+.about-hero-shell .about-chip,
+.feature-badge {
+  color: var(--color-surface);
+  background: rgb(var(--color-surface-rgb) / 0.12);
+  border-color: rgb(var(--color-surface-rgb) / 0.24);
+}
+
+.about-page,
+.feature-page,
+.catalog-page,
+.about-main,
+.catalog-section,
+.feature-section {
+  background: var(--color-background);
+}
+
+.about-icon-wrap,
+.about-stat-icon,
+.about-benefit-icon,
+.feature-card-icon,
+.catalog-icon {
+  color: var(--color-primary);
+  background: var(--color-surface-muted);
+}
+
+.about-purpose-card h3,
+.about-stat-value,
+.about-serve-card h3,
+.about-benefit-card h3,
+.feature-card h3,
+.feature-cta-copy h2,
+.catalog-section h2 {
+  color: var(--color-primary);
+}
+
+.about-purpose-card p,
+.about-serve-card p,
+.about-benefit-card p,
+.feature-card p {
+  color: var(--color-text-secondary);
+}
+
+.about-cta,
+.feature-cta {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.about-cta h2,
+.about-cta p,
+.feature-cta h2,
+.feature-cta p {
+  color: var(--color-surface);
+}
+
+.about-secondary-btn,
+.catalog-secondary-btn {
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+/* Shared forms, cards, and table defaults for utility-styled screens. */
+input,
+select,
+textarea {
+  accent-color: var(--color-primary);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--color-focus);
+  outline-color: var(--color-focus);
+}
+
+::selection {
+  background: rgb(var(--color-primary-rgb) / 0.18);
+  color: var(--color-text-primary);
+}
+
+@media (max-width: 640px) {
+  .feature-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feature-hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feature-device-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feature-cta {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .feature-cta-actions,
+  .feature-cta-actions a {
+    width: 100%;
+  }
+
+  .feature-panel-main,
+  .feature-panel-side {
+    min-width: 0;
+  }
+}

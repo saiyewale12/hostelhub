@@ -46,7 +46,7 @@ class HostelControllerTest {
 
     @BeforeEach
     void setUp() {
-        adminUser = new User("Admin", "admin@example.com", "$2a$10$hashedpassword", "1111111111", "ADMIN");
+        adminUser = new User("Super Admin", "admin@example.com", "$2a$10$hashedpassword", "1111111111", "SUPER_ADMIN");
         adminUser.setId(1L);
         adminToken = jwtService.generateToken(adminUser);
 

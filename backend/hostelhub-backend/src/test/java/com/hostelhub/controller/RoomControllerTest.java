@@ -1,10 +1,13 @@
 package com.hostelhub.controller;
 
 import com.hostelhub.entity.Hostel;
+import com.hostelhub.entity.OwnerApplication;
+import com.hostelhub.entity.OwnerApplicationStatus;
 import com.hostelhub.entity.Room;
 import com.hostelhub.entity.RoomStatus;
 import com.hostelhub.entity.User;
 import com.hostelhub.repository.RoomRepository;
+import com.hostelhub.repository.OwnerApplicationRepository;
 import com.hostelhub.repository.UserRepository;
 import com.hostelhub.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +41,9 @@ class RoomControllerTest {
     @MockitoBean
     private RoomRepository roomRepository;
 
+    @MockitoBean
+    private OwnerApplicationRepository ownerApplicationRepository;
+
     @Autowired
     private JwtService jwtService;
 
@@ -62,17 +68,26 @@ class RoomControllerTest {
         hostelB = new Hostel("Hostel B", "hostelb@example.com", "2222222222", "Address B");
         hostelB.setId(202L);
 
-        adminA = new User("Admin A", "admina@example.com", "$2a$10$hashedpassword", "1111111111", "ADMIN");
+        adminA = new User("Owner A", "admina@example.com", "$2a$10$hashedpassword", "1111111111", "OWNER");
         adminA.setId(1L);
         adminA.setHostel(hostelA);
 
-        adminB = new User("Admin B", "adminb@example.com", "$2a$10$hashedpassword", "2222222222", "ADMIN");
+        adminB = new User("Owner B", "adminb@example.com", "$2a$10$hashedpassword", "2222222222", "OWNER");
         adminB.setId(2L);
         adminB.setHostel(hostelB);
 
         studentA = new User("Student A", "studenta@example.com", "$2a$10$hashedpassword", "3333333333", "STUDENT");
         studentA.setId(3L);
         studentA.setHostel(hostelA);
+
+        OwnerApplication approvedA = new OwnerApplication();
+        approvedA.setOwner(adminA);
+        approvedA.setStatus(OwnerApplicationStatus.APPROVED);
+        when(ownerApplicationRepository.findFirstByOwner_Hostel_IdOrderByUpdatedAtDesc(101L)).thenReturn(Optional.of(approvedA));
+        OwnerApplication approvedB = new OwnerApplication();
+        approvedB.setOwner(adminB);
+        approvedB.setStatus(OwnerApplicationStatus.APPROVED);
+        when(ownerApplicationRepository.findFirstByOwner_Hostel_IdOrderByUpdatedAtDesc(202L)).thenReturn(Optional.of(approvedB));
 
         tokenAdminA = jwtService.generateToken(adminA);
         tokenAdminB = jwtService.generateToken(adminB);
@@ -142,6 +157,19 @@ class RoomControllerTest {
                 .header("Authorization", "Bearer " + tokenAdminA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].hostelId").value(101L));
+    }
+
+    @Test
+    void testRejectedPropertyApplicationCannotAccessRooms_Returns403() throws Exception {
+        OwnerApplication rejected = new OwnerApplication();
+        rejected.setOwner(adminA);
+        rejected.setStatus(OwnerApplicationStatus.REJECTED);
+        when(ownerApplicationRepository.findFirstByOwner_Hostel_IdOrderByUpdatedAtDesc(101L)).thenReturn(Optional.of(rejected));
+        when(userRepository.findByEmail("admina@example.com")).thenReturn(Optional.of(adminA));
+
+        mockMvc.perform(get("/api/rooms")
+                .header("Authorization", "Bearer " + tokenAdminA))
+                .andExpect(status().isForbidden());
     }
 
     // ─── 5. Update Hostel A room as Hostel A admin → 200 ─────────────────────

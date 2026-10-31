@@ -2,6 +2,7 @@ package com.hostelhub.service;
 
 import com.hostelhub.entity.Hostel;
 import com.hostelhub.entity.User;
+import com.hostelhub.entity.Role;
 import com.hostelhub.exception.InvalidCredentialsException;
 import com.hostelhub.exception.ResourceAlreadyExistsException;
 import com.hostelhub.exception.ResourceNotFoundException;
@@ -55,26 +56,33 @@ public class UserService {
     }
 
     public List<User> getAllUsers() {
-        Optional<User> authUserOpt = getAuthenticatedUser();
-        if (authUserOpt.isPresent() && authUserOpt.get().getHostel() != null) {
-            return userRepository.findByHostelId(authUserOpt.get().getHostel().getId());
+        User authUser = getAuthenticatedUser()
+                .orElseThrow(() -> new AccessDeniedException("Authentication is required."));
+        if (Role.isAdmin(authUser.getRole())) {
+            return userRepository.findAll();
         }
-        return userRepository.findAll();
+        if (isPropertyAdministrator(authUser) && authUser.getHostel() != null) {
+            return userRepository.findByHostelId(authUser.getHostel().getId());
+        }
+        throw new AccessDeniedException("You are not authorized to view user accounts.");
     }
 
     public boolean existsByEmail(String email) {
         return userRepository.existsByEmail(email);
     }
 
+    public void validateHostelExists(Long hostelId) {
+        if (hostelId != null && hostelRepository.findById(hostelId).isEmpty()) {
+            throw new ResourceNotFoundException("Hostel not found with id: " + hostelId);
+        }
+    }
+
     public User updateUser(Long id, User userDetails, Long hostelIdRequest) {
         User user = getUserById(id);
         
-        Optional<User> authUserOpt = getAuthenticatedUser();
-        if (authUserOpt.isPresent() && authUserOpt.get().getHostel() != null) {
-            Long authHostelId = authUserOpt.get().getHostel().getId();
-            if (hostelIdRequest != null && !authHostelId.equals(hostelIdRequest)) {
-                throw new AccessDeniedException("Cross-tenant access denied: Cannot reassign user to another hostel.");
-            }
+        if (hostelIdRequest != null && (user.getHostel() == null
+                || !user.getHostel().getId().equals(hostelIdRequest))) {
+            throw new AccessDeniedException("User property assignment must use an authorized assignment workflow.");
         }
 
         if (!user.getEmail().equals(userDetails.getEmail()) && userRepository.existsByEmail(userDetails.getEmail())) {
@@ -87,7 +95,7 @@ public class UserService {
             user.setPassword(passwordEncoder.encode(userDetails.getPassword()));
         }
         user.setPhone(userDetails.getPhone());
-        user.setRole(userDetails.getRole());
+        // Role changes require a dedicated privileged workflow; profile updates must not escalate roles.
         
         return userRepository.save(user);
     }
@@ -117,14 +125,21 @@ public class UserService {
     }
 
     private void validateTenantAccess(User targetUser) {
-        Optional<User> authUserOpt = getAuthenticatedUser();
-        if (authUserOpt.isPresent()) {
-            User authUser = authUserOpt.get();
-            if (authUser.getHostel() != null && targetUser.getHostel() != null) {
-                if (!authUser.getHostel().getId().equals(targetUser.getHostel().getId())) {
-                    throw new AccessDeniedException("Cross-tenant access denied.");
-                }
-            }
+        User authUser = getAuthenticatedUser()
+                .orElseThrow(() -> new AccessDeniedException("Authentication is required."));
+        if (Role.isAdmin(authUser.getRole()) || authUser.getId().equals(targetUser.getId())) {
+            return;
         }
+        if (isPropertyAdministrator(authUser) && authUser.getHostel() != null
+                && targetUser.getHostel() != null
+                && authUser.getHostel().getId().equals(targetUser.getHostel().getId())) {
+            return;
+        }
+        throw new AccessDeniedException("You are not authorized to access this user account.");
+    }
+
+    private boolean isPropertyAdministrator(User user) {
+        return Role.isOwner(user.getRole());
     }
 }
+

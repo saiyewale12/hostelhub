@@ -1,0 +1,35 @@
+<svg width="800" height="520" viewBox="0 0 800 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky4" x1="60" y1="30" x2="760" y2="520" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F5FAFF"/>
+      <stop offset="1" stop-color="#CFE7FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="520" fill="url(#sky4)"/>
+  <rect x="90" y="130" width="620" height="286" rx="10" fill="#F0EFEA"/>
+  <rect x="118" y="162" width="160" height="220" fill="#F8F2EA"/>
+  <rect x="294" y="162" width="180" height="220" fill="#E8EEF2"/>
+  <rect x="490" y="162" width="180" height="220" fill="#F7F4EF"/>
+  <g opacity="0.8">
+    <rect x="138" y="182" width="48" height="54" fill="#385F80"/>
+    <rect x="198" y="182" width="48" height="54" fill="#385F80"/>
+    <rect x="138" y="252" width="48" height="54" fill="#385F80"/>
+    <rect x="198" y="252" width="48" height="54" fill="#385F80"/>
+    <rect x="138" y="322" width="48" height="54" fill="#385F80"/>
+    <rect x="198" y="322" width="48" height="54" fill="#385F80"/>
+    <rect x="318" y="182" width="62" height="52" fill="#4F7AA0"/>
+    <rect x="392" y="182" width="62" height="52" fill="#4F7AA0"/>
+    <rect x="318" y="250" width="62" height="52" fill="#4F7AA0"/>
+    <rect x="392" y="250" width="62" height="52" fill="#4F7AA0"/>
+    <rect x="318" y="318" width="62" height="52" fill="#4F7AA0"/>
+    <rect x="392" y="318" width="62" height="52" fill="#4F7AA0"/>
+    <rect x="514" y="182" width="58" height="52" fill="#436D87"/>
+    <rect x="584" y="182" width="58" height="52" fill="#436D87"/>
+    <rect x="514" y="250" width="58" height="52" fill="#436D87"/>
+    <rect x="584" y="250" width="58" height="52" fill="#436D87"/>
+    <rect x="514" y="318" width="58" height="52" fill="#436D87"/>
+    <rect x="584" y="318" width="58" height="52" fill="#436D87"/>
+  </g>
+  <rect x="82" y="420" width="638" height="18" rx="8" fill="#D2C7AF"/>
+  <path d="M110 452H692" stroke="#9FB7D5" stroke-width="10" stroke-linecap="round" opacity="0.7"/>
+</svg>

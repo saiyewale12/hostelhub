@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import type { AuthUser } from '../types';
 
 interface AuthContextValue {
@@ -32,6 +32,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('auth');
     setUser(null);
   }, []);
+
+  useEffect(() => {
+    const handleExpiredSession = () => logout();
+    window.addEventListener('hostelhub:session-expired', handleExpiredSession);
+    return () => window.removeEventListener('hostelhub:session-expired', handleExpiredSession);
+  }, [logout]);
 
   return (
     <AuthContext.Provider

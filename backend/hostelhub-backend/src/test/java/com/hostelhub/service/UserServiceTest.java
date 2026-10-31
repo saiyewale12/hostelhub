@@ -7,6 +7,7 @@ import com.hostelhub.exception.ResourceNotFoundException;
 import com.hostelhub.repository.HostelRepository;
 import com.hostelhub.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -14,7 +15,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -49,6 +55,11 @@ class UserServiceTest {
         testUser = new User("John Doe", "john@example.com", encodedPassword, "1234567890", "STUDENT");
         testUser.setId(1L);
         testUser.setHostel(testHostel);
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -110,5 +121,50 @@ class UserServiceTest {
         });
 
         assertEquals("Invalid email or password.", ex.getMessage());
+    }
+
+    @Test
+    void updateUserDoesNotAllowOwnerToChangeTargetRole() {
+        User owner = new User("Owner", "owner@example.com", "encoded", "1111111111", "OWNER");
+        owner.setId(2L);
+        owner.setHostel(testHostel);
+        authenticateAs(owner);
+        when(userRepository.findByEmail(owner.getEmail())).thenReturn(Optional.of(owner));
+        when(userRepository.findById(testUser.getId())).thenReturn(Optional.of(testUser));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        User maliciousUpdate = new User("Updated Name", testUser.getEmail(), "", "1234567890", "SUPER_ADMIN");
+        User updated = userService.updateUser(testUser.getId(), maliciousUpdate, testHostel.getId());
+
+        assertEquals("STUDENT", updated.getRole());
+        assertEquals("Updated Name", updated.getName());
+    }
+
+    @Test
+    void studentCannotReadAnotherUserInSameHostel() {
+        authenticateAs(testUser);
+        when(userRepository.findByEmail(testUser.getEmail())).thenReturn(Optional.of(testUser));
+        User otherStudent = new User("Other Student", "other@example.com", "encoded", "2222222222", "STUDENT");
+        otherStudent.setId(5L);
+        otherStudent.setHostel(testHostel);
+        when(userRepository.findById(otherStudent.getId())).thenReturn(Optional.of(otherStudent));
+
+        assertThrows(AccessDeniedException.class, () -> userService.getUserById(otherStudent.getId()));
+    }
+
+    @Test
+    void unassignedStudentCannotListAllUsers() {
+        User unassignedStudent = new User("Student", "student@example.com", "encoded", "3333333333", "STUDENT");
+        unassignedStudent.setId(6L);
+        authenticateAs(unassignedStudent);
+        when(userRepository.findByEmail(unassignedStudent.getEmail())).thenReturn(Optional.of(unassignedStudent));
+
+        assertThrows(AccessDeniedException.class, () -> userService.getAllUsers());
+        verify(userRepository, never()).findAll();
+    }
+
+    private void authenticateAs(User user) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                user.getEmail(), "", List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()))));
     }
 }

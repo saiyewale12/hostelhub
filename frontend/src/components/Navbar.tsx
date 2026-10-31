@@ -1,73 +1,108 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useState } from 'react';
+import { Search, Menu, X } from 'lucide-react';
+
+import NotificationBell from './NotificationBell';
 
 const NAV_LINKS = [
-  { to: '/',          label: 'Home' },
-  { to: '/about',     label: 'About' },
-  { to: '/dashboard', label: 'Dashboard' },
-  { to: '/users',     label: 'Users' },
-  { to: '/hostels',   label: 'Hostels' },
-  { to: '/rooms',     label: 'Rooms' },
+  { to: '/', label: 'Home' },
+  { to: '/about', label: 'About' },
+  { to: '/hostels', label: 'Hostels' },
+  { to: '/rooms', label: 'Rooms' },
+  { to: '/features', label: 'Features' },
 ];
 
 export default function Navbar() {
   const { isAuthenticated, user, logout } = useAuth();
   const { pathname } = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const ownerOnboardLink = !isAuthenticated
+    ? '/signup?role=owner'
+    : user?.role === 'OWNER' || user?.role === 'ROOM_OWNER'
+    ? '/owner'
+    : user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'
+    ? '/superadmin'
+    : '/student/onboarding';
+
+  const isStudentOrUser = user?.role === 'STUDENT' || user?.role === 'USER';
 
   return (
-    <header className="bg-white border-b border-gray-200 sticky top-0 z-30">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center shadow-sm group-hover:bg-primary-700 transition-colors">
-              <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-              </svg>
-            </div>
-            <span className="font-bold text-gray-900 text-lg tracking-tight">
-              Hostel<span className="text-primary-600">Hub</span>
-            </span>
+    <header className="sticky top-0 z-50 border-b border-slate-200 bg-sand-50 text-slate-900 shadow-sm">
+      <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8">
+        <div className="flex h-20 items-center justify-between gap-4">
+          <Link to="/" className="flex items-center gap-2.5 group" aria-label="HostelHub home" onClick={() => setMobileOpen(false)}>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-600 text-white shadow-sm transition group-hover:bg-primary-700">H</div>
+            <span className="text-[1.8rem] font-extrabold tracking-[-0.06em] text-primary-600">HostelHub</span>
           </Link>
-
-          {/* Nav links */}
-          <nav className="hidden md:flex items-center gap-1">
-            {NAV_LINKS.map(({ to, label }) => (
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
+            {NAV_LINKS.map(({ to, label }) => {
+              const isActive = pathname === to || (to === '/hostels' && pathname.startsWith('/hostels'));
+              return <Link key={to} to={to} aria-current={isActive ? 'page' : undefined} className={`rounded-lg px-3 py-2 text-[0.95rem] font-medium transition-colors ${isActive ? 'bg-primary-50 text-primary-700' : 'text-slate-600 hover:bg-secondary-50 hover:text-primary-700'}`}>{label}</Link>;
+            })}
+            {isAuthenticated && isStudentOrUser && (
               <Link
-                key={to}
-                to={to}
-                className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                  pathname === to
+                to="/student/enquiries"
+                className={`rounded-lg px-3 py-2 text-[0.95rem] font-semibold transition-colors ${
+                  pathname.startsWith('/student/enquiries')
                     ? 'bg-primary-50 text-primary-700'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                    : 'text-slate-700 hover:bg-secondary-50 hover:text-primary-700'
                 }`}
               >
-                {label}
-              </Link>
-            ))}
-          </nav>
-
-          {/* Auth area */}
-          <div className="flex items-center gap-3">
-            {isAuthenticated && user ? (
-              <>
-                <span className="hidden sm:block text-sm text-gray-600">
-                  {user.name}
-                  <span className="ml-1.5 text-xs font-medium text-primary-600 bg-primary-50 px-1.5 py-0.5 rounded">
-                    {user.role}
-                  </span>
-                </span>
-                <button onClick={logout} className="btn-secondary text-xs px-3 py-1.5">
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <Link to="/login" className="btn-primary text-xs px-4 py-2">
-                Sign in
+                My Enquiries
               </Link>
             )}
+          </nav>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Link to="/hostels" aria-label="Search hostels" title="Search hostels" className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-primary-700 transition hover:bg-secondary-50">
+              <Search size={18} strokeWidth={2} />
+            </Link>
+            {isAuthenticated && <NotificationBell />}
+            {isAuthenticated && user ? (
+              <>
+                <Link
+                  to={ownerOnboardLink}
+                  className="hidden rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 sm:inline-flex"
+                >
+                  {user.role === 'OWNER' || user.role === 'ROOM_OWNER' ? 'Owner Portal' : 'List Your Hostel'}
+                </Link>
+                <span className="hidden text-sm text-slate-700 sm:block">{user.name}<span className="ml-1.5 rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">{user.role}</span></span>
+                <button onClick={logout} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-primary-700 transition hover:bg-secondary-50 sm:px-4">Sign out</button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="hidden rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-primary-700 transition hover:bg-secondary-50 sm:inline-flex">Sign in</Link>
+                <Link to={ownerOnboardLink} className="hidden rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 sm:inline-flex">List Your Hostel</Link>
+              </>
+            )}
+            <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 text-primary-700 md:hidden" aria-expanded={mobileOpen} aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'} onClick={() => setMobileOpen((open) => !open)}>
+              {mobileOpen ? <X size={20} strokeWidth={2} /> : <Menu size={20} strokeWidth={2} />}
+            </button>
           </div>
         </div>
+        {mobileOpen && (
+          <nav className="border-t border-slate-200 py-3 md:hidden" aria-label="Mobile navigation">
+            {NAV_LINKS.map(({ to, label }) => (
+              <Link key={to} to={to} onClick={() => setMobileOpen(false)} className={`block rounded-lg px-3 py-3 text-sm font-medium ${pathname === to ? 'bg-primary-50 text-primary-700' : 'text-slate-700 hover:bg-secondary-50'}`}>{label}</Link>
+            ))}
+            <div className="mt-2 grid grid-cols-2 gap-2 px-3">
+              {isAuthenticated ? (
+                <>
+                  <Link to={ownerOnboardLink} onClick={() => setMobileOpen(false)} className="rounded-lg bg-primary-600 px-3 py-2 text-center text-sm font-semibold text-white">
+                    {user?.role === 'OWNER' || user?.role === 'ROOM_OWNER' ? 'Owner Portal' : 'List Your Hostel'}
+                  </Link>
+                  <button onClick={() => { setMobileOpen(false); logout(); }} className="rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-semibold text-primary-700">Sign out</button>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" onClick={() => setMobileOpen(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-semibold text-primary-700">Sign in</Link>
+                  <Link to={ownerOnboardLink} onClick={() => setMobileOpen(false)} className="rounded-lg bg-primary-600 px-3 py-2 text-center text-sm font-semibold text-white">List Your Hostel</Link>
+                </>
+              )}
+            </div>
+          </nav>
+        )}
       </div>
     </header>
   );

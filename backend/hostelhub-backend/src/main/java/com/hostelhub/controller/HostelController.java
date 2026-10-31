@@ -4,6 +4,8 @@ import com.hostelhub.dto.HostelRequestDTO;
 import com.hostelhub.dto.HostelResponseDTO;
 import com.hostelhub.entity.Hostel;
 import com.hostelhub.service.HostelService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,8 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/hostels")
+@Tag(name = "Hostels", description = "Authenticated hostel creation and retrieval")
+@SecurityRequirement(name = "bearerAuth")
 public class HostelController {
 
     private final HostelService hostelService;
