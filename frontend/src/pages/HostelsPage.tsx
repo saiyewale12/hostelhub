@@ -15,12 +15,14 @@ import {
   SearchX,
   ShieldCheck,
   Heart,
+  X,
 } from 'lucide-react';
 
 import hostelPhotoOne from '../assets/hostelpage/hostel-card-1.jpg';
 import hostelPhotoTwo from '../assets/hostelpage/hostel-card-2.jpg';
 import hostelPhotoThree from '../assets/hostelpage/hostel-card-3.jpg';
 import hostelPhotoFour from '../assets/hostelpage/hostel-card-4.jpg';
+import hostelsHeroPhoto from '../assets/hostelpage/hero-building-photo.jpg';
 
 const HOSTEL_PHOTOS = [hostelPhotoOne, hostelPhotoTwo, hostelPhotoThree, hostelPhotoFour];
 
@@ -124,40 +126,101 @@ export default function HostelsPage() {
           })}
         </div>
       </div>
-      <div className="hostel-visual-block">
-        <div className="hostel-visual-frame">
-          <div className="hostel-listing-placeholder" role="img" aria-label="Hostel property photo not provided">
-            <span aria-hidden="true" className="inline-flex items-center justify-center">
-              <Building2 size={32} strokeWidth={1.8} className="text-slate-400" />
+      <div className="hostel-visual-block relative w-full max-w-[620px] mx-auto">
+        <div className="relative overflow-hidden rounded-[28px] shadow-xl border border-white/60 bg-white/40">
+          <img
+            src={hostelsHeroPhoto}
+            alt="Modern verified student hostel campus and residence"
+            loading="eager"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = hostelPhotoOne;
+            }}
+            className="w-full h-[320px] sm:h-[400px] object-cover rounded-[24px] transition-transform duration-700 hover:scale-[1.02]"
+          />
+          {/* Aside Floating Verified Badge */}
+          <div className="absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-auto sm:max-w-[420px] flex items-center gap-3.5 p-3.5 sm:p-4 rounded-2xl bg-white/95 backdrop-blur-md border border-[#D9C9AA] shadow-xl pointer-events-none">
+            <span className="inline-flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#FDF2F4] border border-[#F4DCDD] text-[#7F011F] shrink-0">
+              <GraduationCap size={22} strokeWidth={2.2} />
             </span>
-            <span>Property photos will appear when provided</span>
+            <div className="flex flex-col">
+              <strong className="text-sm sm:text-base font-bold text-[#2D1720]">Explore Verified Student Hostels</strong>
+              <span className="text-xs sm:text-sm font-semibold text-[#7F011F]">Direct owner contact &bull; Zero platform booking fees</span>
+            </div>
           </div>
-        </div>
-        <div className="hostel-floating-note">
-          <span className="hostel-note-icon inline-flex items-center justify-center">
-            <GraduationCap size={18} className="text-primary-600" />
-          </span>
-          <span>Explore places to stay and connect with hostel teams</span>
         </div>
       </div>
     </div></div></section>
 
-    <form className="hostel-filter-panel" onSubmit={(event) => { event.preventDefault(); document.getElementById('featured-hostels')?.scrollIntoView({ behavior: 'smooth' }); }}>
-      <div className="hostel-filter-panel-inner">
-        <label className="hostel-filter-field hostel-filter-search">
-          <span className="hostel-filter-icon inline-flex items-center" aria-hidden="true">
-            <Search size={18} />
+    {/* ── Search & Filter Panel ───────────────────────────── */}
+    <div className="hostel-filter-panel mt-6 sm:mt-8 mb-6">
+      <form
+        className="hostels-filter-card bg-white rounded-2xl border border-[#D9C9AA] shadow-xl p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full"
+        onSubmit={(event) => {
+          event.preventDefault();
+          document.getElementById('featured-hostels')?.scrollIntoView({ behavior: 'smooth' });
+        }}
+      >
+        <div className="relative flex-1 flex items-center">
+          <span className="absolute left-4 text-[#7F011F] pointer-events-none" aria-hidden="true">
+            <Search size={19} />
           </span>
-          <input type="search" value={query} onChange={(event) => updateSearch(event.target.value)} placeholder="Search by hostel name or address" aria-label="Search by hostel name or address" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => updateSearch(event.target.value)}
+            placeholder="Search by hostel name, area, or city address..."
+            aria-label="Search by hostel name or address"
+            className="w-full pl-11 pr-10 py-3.5 bg-[#FAF5EB] hover:bg-white focus:bg-white rounded-xl border border-[#D9C9AA] focus:border-[#7F011F] focus:ring-2 focus:ring-[#7F011F]/15 text-[#2D1720] placeholder-[#66545A]/70 text-sm font-medium transition-all outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => updateSearch('')}
+              className="absolute right-3.5 p-1 text-slate-400 hover:text-[#7F011F] transition"
+              aria-label="Clear search text"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <label className={`flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl border transition-colors cursor-pointer select-none text-xs sm:text-sm ${
+          favoritesOnly
+            ? 'bg-[#FDF2F4] border-[#7F011F]/30 text-[#7F011F] font-bold'
+            : 'bg-[#FAF5EB] border-[#D9C9AA]/70 text-[#2D1720] font-medium hover:border-[#D9C9AA]'
+        }`}>
+          <input
+            type="checkbox"
+            checked={favoritesOnly}
+            onChange={(event) => setFavoritesOnly(event.target.checked)}
+            className="sr-only"
+          />
+          <Heart size={15} className={favoritesOnly ? 'text-[#7F011F] fill-[#7F011F]' : 'text-slate-400'} />
+          <span className="whitespace-nowrap">Favorites only</span>
         </label>
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={favoritesOnly} onChange={(event) => setFavoritesOnly(event.target.checked)} /> Favorites only
-        </label>
-        <button type="submit" className="hostel-search-button inline-flex items-center gap-1.5">
-          <Search size={18} /> Search
+
+        <button
+          type="submit"
+          className="px-6 py-3.5 bg-[#7F011F] hover:bg-[#650019] text-white font-bold text-sm rounded-xl shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.98] inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+        >
+          <Search size={16} />
+          <span>Search Hostels</span>
         </button>
-      </div>
-    </form>
+
+        {(query || favoritesOnly) && (
+          <button
+            type="button"
+            onClick={() => {
+              updateSearch('');
+              setFavoritesOnly(false);
+            }}
+            className="text-xs font-bold text-[#7F011F] hover:bg-[#FDF2F4] px-3 py-2 rounded-lg border border-[#7F011F]/20 hover:border-[#7F011F]/40 transition text-center"
+          >
+            Clear
+          </button>
+        )}
+      </form>
+    </div>
 
     <section className="hostel-listing-section" id="featured-hostels">
       <div className="hostel-listing-header">
@@ -203,6 +266,9 @@ export default function HostelsPage() {
                     src={HOSTEL_PHOTOS[index % HOSTEL_PHOTOS.length]}
                     alt={`Photo of ${hostel.name}`}
                     loading="lazy"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = hostelPhotoOne;
+                    }}
                     className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent opacity-60" />

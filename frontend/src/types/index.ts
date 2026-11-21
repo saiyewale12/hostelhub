@@ -69,6 +69,26 @@ export interface Room {
   roomTypeName?: string;
 }
 
+export interface RoomListing {
+  id: number;
+  roomNumber: string;
+  floor: number;
+  capacity: number;
+  occupiedBeds: number;
+  availableBeds: number;
+  hostelId: number;
+  hostelName: string;
+  hostelAddress: string;
+  occupancyType: string;
+  rentAmount: number;
+  depositAmount: number;
+  currency: string;
+  depositBasis: string;
+  amenities?: string;
+  description?: string;
+  imageUrl?: string;
+}
+
 // ─── Allocation ───────────────────────────────────────────────────────────────
 
 export type AllocationType = 'WHOLE_ROOM' | 'BED';
@@ -78,6 +98,17 @@ export interface RoomAllocation {
   id: number;
   roomId: number;
   roomNumber: string;
+  roomFloor?: number;
+  roomCapacity?: number;
+  occupancyType?: string;
+  roomAmenities?: string;
+  roomImageUrl?: string;
+  hostelId?: number;
+  hostelName?: string;
+  hostelAddress?: string;
+  ownerName?: string;
+  ownerPhone?: string;
+  ownerEmail?: string;
   allocationType: AllocationType;
   bedNumber?: number | null;
   occupantName: string;
@@ -93,6 +124,9 @@ export interface RoomAllocation {
   currency: string;
   depositPaid: boolean;
   notes?: string;
+  passportPhotoUrl?: string;
+  aadharCardUrl?: string;
+  aadharNumber?: string;
   createdAt: string;
 }
 
@@ -110,6 +144,9 @@ export interface AllocationPayload {
   agreedDepositBasis?: DepositBasis;
   depositPaid?: boolean;
   notes?: string;
+  passportPhotoUrl?: string;
+  aadharCardUrl?: string;
+  aadharNumber?: string;
 }
 
 // ─── Banner ───────────────────────────────────────────────────────────────────
@@ -292,6 +329,10 @@ export interface Enquiry {
   proposedDepositAmount?: number;
   finalAgreedRent?: number;
   finalAgreedDeposit?: number;
+  passportPhotoUrl?: string;
+  aadharCardUrl?: string;
+  aadharNumber?: string;
+  documentsSubmittedAt?: string;
   allocationId?: number;
   lastMessagePreview?: string;
   lastActivityAt?: string;

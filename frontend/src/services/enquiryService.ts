@@ -63,17 +63,45 @@ export const enquiryService = {
   },
 
   /**
-   * Student responds to a proposal (ACCEPT or REJECT with optional feedback notes).
+   * Upload an ID verification document (Passport photo or Aadhaar card).
+   */
+  async uploadDocument(file: File): Promise<{ documentUrl: string; originalName: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const { data } = await apiClient.post<{ documentUrl: string; originalName: string }>(
+      '/api/enquiries/upload-document',
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }
+    );
+    return data;
+  },
+
+  /**
+   * Student responds to a proposal (ACCEPT or REJECT with optional feedback notes and ID verification documents).
    */
   async respondToProposal(
     id: number,
     proposalId: number,
     action: 'ACCEPT' | 'REJECT',
-    notes?: string
+    notes?: string,
+    verificationDocs?: {
+      passportPhotoUrl?: string;
+      aadharCardUrl?: string;
+      aadharNumber?: string;
+    }
   ): Promise<Enquiry> {
+    const payload = {
+      action,
+      notes,
+      passportPhotoUrl: verificationDocs?.passportPhotoUrl,
+      aadharCardUrl: verificationDocs?.aadharCardUrl,
+      aadharNumber: verificationDocs?.aadharNumber,
+    };
     const { data } = await apiClient.post<Enquiry>(
       `/api/enquiries/${id}/proposals/${proposalId}/respond`,
-      { action, notes }
+      payload
     );
     return data;
   },

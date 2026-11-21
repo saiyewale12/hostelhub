@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type FormEvent } from 'react';
+import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from 'react';
 import {
   Send,
   RefreshCw,
@@ -7,6 +7,11 @@ import {
   Calendar,
   BedDouble,
   UserCheck,
+  Camera,
+  FileText,
+  Eye,
+  ExternalLink,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import enquiryService from '../services/enquiryService';
@@ -51,6 +56,18 @@ export default function EnquiryDiscussionThread({
   const [selectedProposalId, setSelectedProposalId] = useState<number | null>(null);
   const [declineNotes, setDeclineNotes] = useState('');
   const [declining, setDeclining] = useState(false);
+
+  // Student Accept Proposal & ID Verification Modal
+  const [acceptModalOpen, setAcceptModalOpen] = useState(false);
+  const [acceptingProposalId, setAcceptingProposalId] = useState<number | null>(null);
+  const [passportFile, setPassportFile] = useState<File | null>(null);
+  const [aadharFile, setAadharFile] = useState<File | null>(null);
+  const [aadharNumberInput, setAadharNumberInput] = useState(enquiry.aadharNumber || '');
+  const [passportPreview, setPassportPreview] = useState<string | null>(enquiry.passportPhotoUrl || null);
+  const [aadharPreview, setAadharPreview] = useState<string | null>(enquiry.aadharCardUrl || null);
+  const [aadharFileName, setAadharFileName] = useState<string | null>(null);
+  const [submittingAcceptance, setSubmittingAcceptance] = useState(false);
+  const [docUploadError, setDocUploadError] = useState<string | null>(null);
 
   // Status Action Modal (Reject / Withdraw / Close)
   const [statusModalType, setStatusModalType] = useState<'REJECT' | 'WITHDRAW' | 'CLOSE' | null>(null);
@@ -124,15 +141,82 @@ export default function EnquiryDiscussionThread({
     }
   };
 
-  // Student accepts proposal
-  const handleAcceptProposal = async (proposalId: number) => {
-    if (!window.confirm('Accept these proposed terms? The owner will then finalize your room allocation.')) return;
-    setActionError(null);
+  const openAcceptModal = (proposalId: number) => {
+    setAcceptingProposalId(proposalId);
+    setAadharNumberInput(enquiry.aadharNumber || '');
+    setDocUploadError(null);
+    setAcceptModalOpen(true);
+  };
+
+  const handlePassportChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setPassportFile(file);
+      setPassportPreview(URL.createObjectURL(file));
+      setDocUploadError(null);
+    }
+  };
+
+  const handleAadharChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setAadharFile(file);
+      setAadharFileName(file.name);
+      if (file.type.startsWith('image/')) {
+        setAadharPreview(URL.createObjectURL(file));
+      } else {
+        setAadharPreview(null);
+      }
+      setDocUploadError(null);
+    }
+  };
+
+  const handleAcceptWithDocsSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!acceptingProposalId) return;
+    setDocUploadError(null);
+
+    let passportUrl = enquiry.passportPhotoUrl;
+    let aadharUrl = enquiry.aadharCardUrl;
+
+    if (!passportUrl && !passportFile) {
+      setDocUploadError('Please select a passport-size photograph (JPG, PNG, or WebP).');
+      return;
+    }
+    if (!aadharUrl && !aadharFile) {
+      setDocUploadError('Please select your Aadhaar card document (PDF or image).');
+      return;
+    }
+
+    setSubmittingAcceptance(true);
     try {
-      const updated = await enquiryService.respondToProposal(enquiry.id, proposalId, 'ACCEPT');
+      if (passportFile) {
+        const pRes = await enquiryService.uploadDocument(passportFile);
+        passportUrl = pRes.documentUrl;
+      }
+      if (aadharFile) {
+        const aRes = await enquiryService.uploadDocument(aadharFile);
+        aadharUrl = aRes.documentUrl;
+      }
+
+      const updated = await enquiryService.respondToProposal(
+        enquiry.id,
+        acceptingProposalId,
+        'ACCEPT',
+        undefined,
+        {
+          passportPhotoUrl: passportUrl,
+          aadharCardUrl: aadharUrl,
+          aadharNumber: aadharNumberInput.trim() || undefined,
+        }
+      );
+
+      setAcceptModalOpen(false);
       onUpdate(updated);
     } catch (err: any) {
-      setActionError(err.response?.data?.message || 'Failed to accept proposal.');
+      setDocUploadError(err.response?.data?.message || 'Failed to submit verification documents and accept terms.');
+    } finally {
+      setSubmittingAcceptance(false);
     }
   };
 
@@ -351,6 +435,67 @@ export default function EnquiryDiscussionThread({
         </div>
       </div>
 
+      {/* ID Verification Documents Strip (If Submitted by Student) */}
+      {(enquiry.passportPhotoUrl || enquiry.aadharCardUrl) && (
+        <div className="mx-4 my-3 p-3.5 rounded-xl border border-secondary-300 bg-secondary-50/70 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-3">
+            {enquiry.passportPhotoUrl ? (
+              <img
+                src={enquiry.passportPhotoUrl}
+                alt="Student Passport"
+                className="h-11 w-11 rounded-full object-cover border-2 border-secondary-300 shadow-xs shrink-0"
+              />
+            ) : (
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary-200 text-primary-800 shrink-0">
+                <Camera size={18} />
+              </div>
+            )}
+            <div>
+              <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                <ShieldCheck size={16} className="text-emerald-600" />
+                ID Verification Documents Submitted
+              </span>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                {enquiry.aadharNumber ? (
+                  <span className="font-mono font-semibold text-slate-800">Aadhaar: {enquiry.aadharNumber}</span>
+                ) : (
+                  'Aadhaar document verified'
+                )}
+                {enquiry.documentsSubmittedAt && (
+                  <span className="text-slate-400">
+                    {' '}· Submitted {new Date(enquiry.documentsSubmittedAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {enquiry.passportPhotoUrl && (
+              <a
+                href={enquiry.passportPhotoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition"
+              >
+                <Eye size={13} /> View Photo
+              </a>
+            )}
+            {enquiry.aadharCardUrl && (
+              <a
+                href={enquiry.aadharCardUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-primary-300 bg-primary-50 px-2.5 py-1.5 text-xs font-bold text-primary-800 hover:bg-primary-100 shadow-xs transition"
+              >
+                <FileText size={13} className="text-primary-700" />
+                Inspect Aadhaar <ExternalLink size={11} />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Active Proposal Alert / Action Card */}
       {pendingProposal && (
         <div className="mx-4 my-3 p-4 rounded-xl border border-amber-300 bg-amber-50/70 shadow-xs">
@@ -399,7 +544,7 @@ export default function EnquiryDiscussionThread({
               </button>
               <button
                 type="button"
-                onClick={() => void handleAcceptProposal(pendingProposal.id)}
+                onClick={() => openAcceptModal(pendingProposal.id)}
                 className="px-4 py-1.5 rounded-lg bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm transition flex items-center gap-1.5"
               >
                 <CheckCircle2 size={14} /> Accept Proposed Terms
@@ -745,9 +890,59 @@ export default function EnquiryDiscussionThread({
                 <p>
                   <strong>Confirmed Agreed Rent:</strong> ₹{enquiry.finalAgreedRent}/mo · Deposit: ₹{enquiry.finalAgreedDeposit}
                 </p>
-                <p className="text-[11px] text-emerald-800 font-semibold pt-1">
-                  ✓ Vacancies will be atomically deducted and assigned immediately upon confirmation.
+                <p className="text-[11px] text-emerald-800 font-semibold pt-1 flex items-center gap-1">
+                  <CheckCircle2 size={13} className="text-emerald-700 shrink-0" />
+                  Vacancies will be atomically deducted and assigned immediately upon confirmation.
                 </p>
+              </div>
+
+              {/* Student Submitted Verification Documents for Owner Review */}
+              <div className="rounded-xl border border-secondary-300 bg-secondary-50/70 p-3.5 text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-primary-900 flex items-center gap-1.5">
+                    <ShieldCheck size={16} className="text-emerald-600" />
+                    Student ID Verification Documents
+                  </span>
+                  {enquiry.aadharNumber && (
+                    <span className="font-mono text-[11px] font-semibold text-slate-700 bg-white px-2 py-0.5 rounded border border-secondary-200">
+                      Aadhaar: {enquiry.aadharNumber}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 pt-1">
+                  {enquiry.passportPhotoUrl ? (
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={enquiry.passportPhotoUrl}
+                        alt="Student Passport"
+                        className="h-14 w-14 rounded-lg object-cover border border-secondary-300 shadow-xs"
+                      />
+                      <a
+                        href={enquiry.passportPhotoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-semibold text-primary-700 hover:underline inline-flex items-center gap-1"
+                      >
+                        Inspect Photo <ExternalLink size={11} />
+                      </a>
+                    </div>
+                  ) : (
+                    <span className="text-amber-700 italic">No photo attached</span>
+                  )}
+
+                  {enquiry.aadharCardUrl && (
+                    <a
+                      href={enquiry.aadharCardUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-primary-300 bg-white px-3 py-1.5 text-xs font-bold text-primary-800 hover:bg-primary-50 shadow-xs transition"
+                    >
+                      <FileText size={14} className="text-primary-700" />
+                      Inspect Aadhaar Document <ExternalLink size={12} />
+                    </a>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center gap-2 pt-1">
@@ -835,6 +1030,152 @@ export default function EnquiryDiscussionThread({
                   className="btn-primary px-4 py-2 text-xs font-semibold"
                 >
                   {declining ? 'Submitting...' : 'Send Changes Request'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ─── STUDENT ACCEPT PROPOSAL & ID UPLOAD MODAL ────────────────────── */}
+      {acceptModalOpen && pendingProposal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl my-8">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Verification & Acceptance</span>
+                <h3 className="text-lg font-bold text-slate-900">Accept Admission & Submit ID Documents</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAcceptModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 text-xl font-bold"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleAcceptWithDocsSubmit} className="mt-4 space-y-4">
+              <div className="rounded-xl border border-secondary-200 bg-secondary-50/50 p-3 text-xs text-slate-800">
+                <p className="font-semibold text-primary-900">
+                  Agreed Terms: ₹{pendingProposal.monthlyRent.toLocaleString('en-IN')}/month rent · ₹{pendingProposal.securityDeposit.toLocaleString('en-IN')} security deposit
+                </p>
+                <p className="text-[11px] text-slate-600 mt-1">
+                  Before confirming, please provide 1 passport-size photograph and 1 Aadhaar card document. These will be kept on file with the hostel owner for tenant verification.
+                </p>
+              </div>
+
+              {docUploadError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                  {docUploadError}
+                </div>
+              )}
+
+              {/* Passport Photo Upload */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  1. Passport Size Photograph * <span className="text-[11px] font-normal text-slate-500">(JPG, PNG, WebP — max 10MB)</span>
+                </label>
+                <div className="flex items-center gap-3">
+                  {passportPreview ? (
+                    <img
+                      src={passportPreview}
+                      alt="Passport preview"
+                      className="h-16 w-16 rounded-xl object-cover border-2 border-primary-200 shadow-xs shrink-0"
+                    />
+                  ) : (
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400">
+                      <Camera size={22} />
+                    </div>
+                  )}
+                  <div className="flex-1">
+                    <input
+                      type="file"
+                      id="passportPhotoInput"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handlePassportChange}
+                      className="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100 cursor-pointer"
+                    />
+                    {enquiry.passportPhotoUrl && !passportFile && (
+                      <p className="mt-1 text-[11px] text-emerald-600 font-medium">
+                        ✓ Existing photo on file. Choose a new file to replace.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Aadhaar Card Document Upload */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  2. Aadhaar Card Document * <span className="text-[11px] font-normal text-slate-500">(PDF, JPG, PNG — max 10MB)</span>
+                </label>
+                <div className="flex items-center gap-3">
+                  {aadharPreview ? (
+                    <img
+                      src={aadharPreview}
+                      alt="Aadhaar preview"
+                      className="h-16 w-16 rounded-xl object-cover border-2 border-primary-200 shadow-xs shrink-0"
+                    />
+                  ) : (
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400">
+                      <FileText size={22} />
+                    </div>
+                  )}
+                  <div className="flex-1">
+                    <input
+                      type="file"
+                      id="aadharCardInput"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={handleAadharChange}
+                      className="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100 cursor-pointer"
+                    />
+                    {aadharFileName && (
+                      <p className="mt-1 text-[11px] text-slate-600 font-mono">
+                        Selected: {aadharFileName}
+                      </p>
+                    )}
+                    {enquiry.aadharCardUrl && !aadharFile && (
+                      <p className="mt-1 text-[11px] text-emerald-600 font-medium">
+                        ✓ Existing Aadhaar on file. Choose a new file to replace.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Aadhaar Number Input */}
+              <div>
+                <label htmlFor="aadharNumberInput" className="block text-xs font-semibold text-slate-700 mb-1">
+                  3. Aadhaar Card Number <span className="text-[11px] font-normal text-slate-500">(12 digits)</span>
+                </label>
+                <input
+                  type="text"
+                  id="aadharNumberInput"
+                  maxLength={16}
+                  placeholder="e.g. 1234 5678 9012"
+                  value={aadharNumberInput}
+                  onChange={(e) => setAadharNumberInput(e.target.value)}
+                  className="input w-full text-sm font-mono"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  disabled={submittingAcceptance}
+                  onClick={() => setAcceptModalOpen(false)}
+                  className="btn-secondary px-4 py-2 text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingAcceptance}
+                  className="btn-primary px-5 py-2 text-xs font-bold shadow-sm bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1.5"
+                >
+                  <CheckCircle2 size={14} />
+                  {submittingAcceptance ? 'Uploading & Accepting...' : 'Upload ID & Accept Terms'}
                 </button>
               </div>
             </form>

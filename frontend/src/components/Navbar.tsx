@@ -38,7 +38,10 @@ export default function Navbar() {
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
             {NAV_LINKS.map(({ to, label }) => {
-              const isActive = pathname === to || (to === '/hostels' && pathname.startsWith('/hostels'));
+              const isActive =
+                pathname === to ||
+                (to === '/hostels' && pathname.startsWith('/hostels')) ||
+                (to === '/rooms' && pathname.startsWith('/rooms'));
               return <Link key={to} to={to} aria-current={isActive ? 'page' : undefined} className={`rounded-lg px-3 py-2 text-[0.95rem] font-medium transition-colors ${isActive ? 'bg-primary-50 text-primary-700' : 'text-slate-600 hover:bg-secondary-50 hover:text-primary-700'}`}>{label}</Link>;
             })}
             {isAuthenticated && isStudentOrUser && (

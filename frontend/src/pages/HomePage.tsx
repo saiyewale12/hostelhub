@@ -14,8 +14,12 @@ import {
   CheckCircle2,
   X,
   MessageSquare,
+  ArrowRight,
+  Utensils,
+  Wifi,
 } from 'lucide-react';
 import EnquiryModal, { type RoomEnquiryTarget } from '../components/EnquiryModal';
+import CustomSelect from '../components/CustomSelect';
 
 import heroBuilding from '../assets/hostel/hero-hostel-building.jpg';
 import hostelPhotoOne from '../assets/hostelpage/hostel-card-1.jpg';
@@ -87,6 +91,8 @@ const loadFavorites = (): number[] => {
     return [];
   }
 };
+
+
 
 function SkeletonCards({ count = 4 }: { count?: number }) {
   return (
@@ -228,6 +234,26 @@ export default function HomePage() {
 
   const visibleHostels = stayMode === 'ROOMS' ? [] : filteredHostels.slice(0, 4);
   const visibleRooms = stayMode === 'HOSTELS' ? [] : filteredRooms.slice(0, 4);
+
+  const getHostelMeta = useCallback(
+    (hostelId: number) => {
+      const hostelRooms = rooms.filter((r) => r.hostelId === hostelId);
+      const totalAvailableBeds = hostelRooms.reduce((sum, r) => sum + (r.availableBeds || 0), 0);
+      const rents = hostelRooms
+        .map((r) => r.rentAmount)
+        .filter((r): r is number => typeof r === 'number' && r > 0);
+      const minRent = rents.length > 0 ? Math.min(...rents) : null;
+      const firstRoom = hostelRooms[0] || null;
+      return {
+        hostelRooms,
+        totalAvailableBeds,
+        minRent,
+        firstRoom,
+        roomCount: hostelRooms.length,
+      };
+    },
+    [rooms]
+  );
 
   const toggleFavorite = (id: number) =>
     setFavorites((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
@@ -419,28 +445,32 @@ export default function HomePage() {
             <span aria-hidden="true" className="inline-flex items-center justify-center">
               <MapPin size={18} className="text-primary-700" strokeWidth={2} />
             </span>
-            <select value={city} onChange={(event) => setCity(event.target.value)} aria-label="Select city">
-              <option value="ALL">All locations</option>
-              {cities.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+            <CustomSelect
+              ariaLabel="Select city"
+              value={city}
+              onChange={setCity}
+              options={[
+                { value: 'ALL', label: 'All locations' },
+                ...cities.map((c) => ({ value: c, label: c })),
+              ]}
+              variant="search"
+            />
           </label>
           <label className="discovery-search-field">
             <span aria-hidden="true" className="inline-flex items-center justify-center">
               <Building2 size={18} className="text-primary-700" strokeWidth={2} />
             </span>
-            <select
+            <CustomSelect
+              ariaLabel="Stay type"
               value={stayMode}
-              onChange={(event) => setStayMode(event.target.value as StayMode)}
-              aria-label="Stay type"
-            >
-              <option value="ALL">Hostels &amp; rooms</option>
-              <option value="HOSTELS">Hostels</option>
-              <option value="ROOMS">Rooms</option>
-            </select>
+              onChange={(v) => setStayMode(v as StayMode)}
+              options={[
+                { value: 'ALL', label: 'Hostels & rooms' },
+                { value: 'HOSTELS', label: 'Hostels' },
+                { value: 'ROOMS', label: 'Rooms' },
+              ]}
+              variant="search"
+            />
           </label>
           <button className="discovery-search-submit inline-flex items-center justify-center gap-2" type="submit">
             <Search size={16} strokeWidth={2.2} />
@@ -454,14 +484,23 @@ export default function HomePage() {
         {/* Hostels Section */}
         {stayMode !== 'ROOMS' && (
           <section className="discovery-section" id="hostel-listings">
-            <div className="discovery-section-head">
+            {/* Minimal Clean Section Header */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-stone-200/80 mb-6">
               <div>
-                <span className="discovery-kicker">Hostels</span>
-                <h2>Verified Student Hostels</h2>
-                <p>Browse verified hostels offering dedicated dining, study facilities, and high security.</p>
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700">Hostels</span>
+                <h2 className="text-2xl font-bold text-stone-900 mt-0.5">
+                  Verified Student Hostels
+                </h2>
+                <p className="text-sm text-stone-600 mt-1">
+                  Browse verified student hostels offering dining, study facilities, and high security.
+                </p>
               </div>
-              <Link to="/hostels" className="discovery-section-link">
-                View all hostels ({hostels.length}) &rarr;
+              <Link
+                to="/hostels"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-700 hover:text-primary-800 transition shrink-0"
+              >
+                <span>View all hostels ({hostels.length})</span>
+                <ArrowRight size={13} />
               </Link>
             </div>
 
@@ -478,85 +517,238 @@ export default function HomePage() {
               </div>
             ) : hostelsLoading ? (
               <SkeletonCards />
-            ) : visibleHostels.length ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
-                {visibleHostels.map((hostel, index) => (
-                  <article
-                    key={hostel.id}
-                    className="group flex flex-col overflow-hidden rounded-2xl bg-white border border-slate-200/90 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-primary-300/80"
-                  >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-                      <img
-                        src={HOSTEL_PHOTOS[index % HOSTEL_PHOTOS.length]}
-                        alt={`Photo of ${hostel.name}`}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent opacity-60" />
+            ) : visibleHostels.length === 1 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                {/* Clean Property Card (8 cols) */}
+                {visibleHostels.map((hostel, index) => {
+                  const meta = getHostelMeta(hostel.id);
+                  return (
+                    <div key={hostel.id} className="lg:col-span-8">
+                      <article className="group flex flex-col md:flex-row overflow-hidden rounded-2xl bg-white border border-stone-200/90 shadow-sm hover:shadow-md transition-all duration-200 h-full">
+                        {/* Photo Column */}
+                        <div className="relative md:w-5/12 aspect-[16/10] md:aspect-auto overflow-hidden bg-stone-100">
+                          <img
+                            src={HOSTEL_PHOTOS[index % HOSTEL_PHOTOS.length]}
+                            alt={`Photo of ${hostel.name}`}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                          <div className="absolute top-3 left-3 flex items-center gap-1 rounded-full bg-white/95 backdrop-blur-md px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 shadow-sm border border-emerald-100">
+                            <ShieldCheck size={13} className="text-emerald-600" />
+                            Verified
+                          </div>
 
-                      <div className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-2.5 py-1 text-[11px] font-bold text-emerald-700 shadow-sm border border-emerald-100">
-                        <ShieldCheck size={13} className="text-emerald-600" strokeWidth={2.2} />
-                        Verified Hostel
+                          <button
+                            type="button"
+                            className={`absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-all shadow-sm ${
+                              favorites.includes(hostel.id)
+                                ? 'bg-rose-50 text-rose-600 border border-rose-200 scale-105'
+                                : 'bg-white/90 text-slate-400 hover:text-rose-500 hover:bg-white border border-white/60'
+                            }`}
+                            onClick={() => toggleFavorite(hostel.id)}
+                            aria-label="Save hostel"
+                          >
+                            <Heart
+                              size={15}
+                              strokeWidth={2}
+                              className={favorites.includes(hostel.id) ? 'fill-rose-600 text-rose-600' : 'text-slate-500'}
+                            />
+                          </button>
+
+                          {meta.minRent && (
+                            <div className="absolute bottom-3 left-3 rounded-md bg-slate-950/75 backdrop-blur-md px-2.5 py-1 text-xs font-bold text-white">
+                              From ₹{meta.minRent.toLocaleString('en-IN')}/mo
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Details Column */}
+                        <div className="md:w-7/12 p-6 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="font-bold text-lg text-stone-900 group-hover:text-primary-700 transition-colors">
+                                {hostel.name}
+                              </h3>
+                              {meta.totalAvailableBeds > 0 ? (
+                                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                  {meta.totalAvailableBeds} {meta.totalAvailableBeds === 1 ? 'bed' : 'beds'} available
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-semibold text-stone-600 bg-stone-100 px-2 py-0.5 rounded-md">
+                                  Admissions open
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="mt-2 flex items-start gap-1.5 text-xs text-stone-600">
+                              <MapPin size={14} className="text-primary-600 shrink-0 mt-0.5" strokeWidth={2} />
+                              <span className="leading-relaxed">
+                                {cleanAddress(hostel.address)}
+                              </span>
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap gap-2 text-xs text-stone-700">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2.5 py-1 font-medium">
+                                <Wifi size={12} className="text-primary-700" /> WiFi
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2.5 py-1 font-medium">
+                                <Utensils size={12} className="text-primary-700" /> Dining / Mess
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2.5 py-1 font-medium">
+                                <ShieldCheck size={12} className="text-primary-700" /> 24/7 Security
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="mt-6 pt-4 border-t border-stone-100 flex items-center justify-between">
+                            <span className="text-xs text-stone-500 font-medium">Verified Property Partner</span>
+                            <Link
+                              to={`/hostels/${hostel.id}`}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-primary-700 hover:bg-primary-800 px-4 py-2 text-xs font-semibold text-white transition shadow-sm"
+                            >
+                              <span>Explore Rooms &rarr;</span>
+                            </Link>
+                          </div>
+                        </div>
+                      </article>
+                    </div>
+                  );
+                })}
+
+                {/* Single Minimal Companion Card (4 cols) */}
+                <div className="lg:col-span-4">
+                  <div className="rounded-2xl bg-white p-6 border border-stone-200/90 shadow-sm flex flex-col justify-between h-full">
+                    <div>
+                      <div className="flex items-center gap-2 text-primary-700 text-xs font-bold uppercase tracking-wider mb-2">
+                        <ShieldCheck size={15} />
+                        HostelHub Verified
                       </div>
+                      <h4 className="text-base font-bold text-stone-900">
+                        Direct &amp; Safe Bookings
+                      </h4>
+                      <p className="mt-1 text-xs text-stone-600 leading-relaxed">
+                        Every hostel is inspected for student safety, hygienic food, and transparent deposit terms.
+                      </p>
 
-                      <button
-                        type="button"
-                        className={`absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-all shadow-sm ${
-                          favorites.includes(hostel.id)
-                            ? 'bg-rose-50 text-rose-600 border border-rose-200 scale-105'
-                            : 'bg-white/90 text-slate-400 hover:text-rose-500 hover:bg-white border border-white/60'
-                        }`}
-                        onClick={() => toggleFavorite(hostel.id)}
-                        aria-label="Save hostel"
+                      <ul className="mt-4 space-y-2 text-xs text-stone-700">
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                          <span>Zero Brokerage or Agent Fees</span>
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                          <span>Physically Inspected Facilities</span>
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                          <span>Direct Admission with Warden</span>
+                        </li>
+                      </ul>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-stone-100">
+                      <a
+                        href="#available-rooms"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-stone-50 hover:bg-stone-100 border border-stone-200 text-stone-800 px-4 py-2 text-xs font-semibold transition"
                       >
-                        <Heart
-                          size={16}
-                          strokeWidth={2}
-                          className={favorites.includes(hostel.id) ? 'fill-rose-600 text-rose-600' : 'text-slate-500'}
+                        <BedDouble size={14} />
+                        <span>Browse Available Rooms &darr;</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : visibleHostels.length > 1 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+                {visibleHostels.map((hostel, index) => {
+                  const meta = getHostelMeta(hostel.id);
+                  return (
+                    <article
+                      key={hostel.id}
+                      className="group flex flex-col overflow-hidden rounded-2xl bg-white border border-stone-200/90 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md"
+                    >
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-stone-100">
+                        <img
+                          src={HOSTEL_PHOTOS[index % HOSTEL_PHOTOS.length]}
+                          alt={`Photo of ${hostel.name}`}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
-                      </button>
-                    </div>
-
-                    <div className="p-5 flex flex-col flex-1 justify-between">
-                      <div>
-                        <h3 className="font-bold text-lg text-slate-900 group-hover:text-primary-700 transition-colors line-clamp-1">
-                          {hostel.name}
-                        </h3>
-
-                        <div className="mt-2 flex items-start gap-1.5 text-xs text-slate-600">
-                          <MapPin size={15} className="text-primary-600 shrink-0 mt-0.5" strokeWidth={2} />
-                          <span className="line-clamp-2 leading-relaxed">
-                            {cleanAddress(hostel.address)}
-                          </span>
+                        <div className="absolute top-3 left-3 flex items-center gap-1 rounded-full bg-white/95 backdrop-blur-md px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 shadow-sm border border-emerald-100">
+                          <ShieldCheck size={13} className="text-emerald-600" />
+                          Verified
                         </div>
 
-                        <div className="mt-3.5 flex flex-wrap gap-1.5 text-[11px] font-medium text-slate-600">
-                          <span className="rounded-md bg-secondary-50 border border-secondary-200/60 px-2 py-0.5 text-slate-700">
-                            WiFi Included
-                          </span>
-                          <span className="rounded-md bg-secondary-50 border border-secondary-200/60 px-2 py-0.5 text-slate-700">
-                            Dining / Mess
-                          </span>
-                          <span className="rounded-md bg-secondary-50 border border-secondary-200/60 px-2 py-0.5 text-slate-700">
-                            24/7 Security
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                        <span className="text-xs font-semibold text-primary-700">
-                          Verified Partner
-                        </span>
-                        <Link
-                          to={`/hostels/${hostel.id}`}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-700 hover:shadow"
+                        <button
+                          type="button"
+                          className={`absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-all shadow-sm ${
+                            favorites.includes(hostel.id)
+                              ? 'bg-rose-50 text-rose-600 border border-rose-200 scale-105'
+                              : 'bg-white/90 text-slate-400 hover:text-rose-500 hover:bg-white border border-white/60'
+                          }`}
+                          onClick={() => toggleFavorite(hostel.id)}
+                          aria-label="Save hostel"
                         >
-                          View Details &rarr;
-                        </Link>
+                          <Heart
+                            size={15}
+                            strokeWidth={2}
+                            className={favorites.includes(hostel.id) ? 'fill-rose-600 text-rose-600' : 'text-slate-500'}
+                          />
+                        </button>
+
+                        {meta.minRent && (
+                          <div className="absolute bottom-3 left-3 rounded-md bg-slate-950/75 backdrop-blur-md px-2.5 py-1 text-xs font-bold text-white">
+                            From ₹{meta.minRent.toLocaleString('en-IN')}/mo
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  </article>
-                ))}
+
+                      <div className="p-5 flex flex-col flex-1 justify-between">
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-bold text-base text-stone-900 group-hover:text-primary-700 transition-colors line-clamp-1">
+                              {hostel.name}
+                            </h3>
+                            {meta.totalAvailableBeds > 0 && (
+                              <span className="shrink-0 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                                {meta.totalAvailableBeds} {meta.totalAvailableBeds === 1 ? 'bed' : 'beds'}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="mt-2 flex items-start gap-1.5 text-xs text-stone-600">
+                            <MapPin size={14} className="text-primary-600 shrink-0 mt-0.5" strokeWidth={2} />
+                            <span className="line-clamp-2 leading-relaxed">
+                              {cleanAddress(hostel.address)}
+                            </span>
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap gap-1.5 text-xs text-stone-600">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-0.5">
+                              <Wifi size={11} className="text-primary-700" /> WiFi
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-0.5">
+                              <Utensils size={11} className="text-primary-700" /> Mess
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-0.5">
+                              <ShieldCheck size={11} className="text-primary-700" /> Security
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-5 pt-3.5 border-t border-stone-100 flex items-center justify-between">
+                          <span className="text-xs text-stone-500 font-medium">Verified Partner</span>
+                          <Link
+                            to={`/hostels/${hostel.id}`}
+                            className="inline-flex items-center gap-1 rounded-xl bg-primary-700 hover:bg-primary-800 px-3.5 py-1.5 text-xs font-semibold text-white transition shadow-sm"
+                          >
+                            <span>Explore Rooms &rarr;</span>
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             ) : (
               <EmptyResults message="No hostels match your search." onClear={clearFilters} />
@@ -566,16 +758,29 @@ export default function HomePage() {
 
         {/* Available Rooms Section */}
         {stayMode !== 'HOSTELS' && (
-          <section className="discovery-section" id="available-rooms">
-            <div className="discovery-section-head">
+          <section className="discovery-section mt-14" id="available-rooms">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-stone-200/80 mb-6">
               <div>
-                <span className="discovery-kicker">Live Vacancies</span>
-                <h2>Available Room Inventory</h2>
-                <p>Verified rooms with live vacancy counts, real deposit terms, and bed configurations.</p>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold tracking-wide uppercase border border-emerald-200/60 mb-2.5">
+                  <BedDouble size={13} className="text-emerald-700" />
+                  Live Room Inventory
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
+                  Available Student Rooms &amp; Beds
+                </h2>
+                <p className="mt-1.5 text-sm text-stone-600 max-w-2xl leading-relaxed">
+                  Verified rooms with live vacancy counts, real deposit terms, and bed configurations.
+                </p>
               </div>
-              <Link to="/rooms" className="discovery-section-link">
-                View all inventory &rarr;
-              </Link>
+              <div className="flex items-center gap-3 shrink-0">
+                <Link
+                  to="/rooms"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary-700 hover:bg-primary-800 text-white px-4 py-2.5 text-xs font-bold shadow-sm transition hover:shadow-md"
+                >
+                  <span>View all inventory ({rooms.length})</span>
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
             </div>
 
             {roomError ? (
@@ -598,7 +803,7 @@ export default function HomePage() {
                     key={room.id}
                     className="group flex flex-col overflow-hidden rounded-2xl bg-white border border-slate-200/90 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-primary-300/80"
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                    <Link to={`/rooms/${room.id}`} className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 block">
                       <img
                         src={room.imageUrl || ROOM_PHOTOS[index % ROOM_PHOTOS.length]}
                         alt={`Available room at ${room.hostelName}`}
@@ -611,7 +816,7 @@ export default function HomePage() {
                         <BedDouble size={13} strokeWidth={2.2} />
                         {room.availableBeds} {room.availableBeds === 1 ? 'bed' : 'beds'} available
                       </div>
-                    </div>
+                    </Link>
 
                     <div className="p-5 flex flex-col flex-1 justify-between">
                       <div>
@@ -626,9 +831,11 @@ export default function HomePage() {
                           )}
                         </div>
 
-                        <h3 className="mt-2.5 font-bold text-lg text-slate-900 group-hover:text-primary-700 transition-colors">
-                          Room {room.roomNumber}
-                        </h3>
+                        <Link to={`/rooms/${room.id}`} className="block">
+                          <h3 className="mt-2.5 font-bold text-lg text-slate-900 group-hover:text-primary-700 transition-colors">
+                            Room {room.roomNumber}
+                          </h3>
+                        </Link>
                         <p className="text-xs font-semibold text-slate-600 mt-0.5">{room.hostelName}</p>
 
                         <div className="mt-2 flex items-start gap-1.5 text-xs text-slate-500">
@@ -645,16 +852,30 @@ export default function HomePage() {
                             <span className="rounded-md bg-slate-100 px-2 py-0.5">Deposit: ₹{room.depositAmount.toLocaleString('en-IN')}</span>
                           )}
                         </div>
+
+                        {room.amenities && (
+                          <div className="mt-2.5 flex flex-wrap gap-1">
+                            {room.amenities.split(',').slice(0, 3).map((a, i) => (
+                              <span key={i} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                {a.trim()}
+                              </span>
+                            ))}
+                            {room.amenities.split(',').length > 3 && (
+                              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-400">
+                                +{room.amenities.split(',').length - 3} more
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedRoom(room)}
-                          className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
+                        <Link
+                          to={`/rooms/${room.id}`}
+                          className="text-xs font-bold text-primary-700 hover:text-primary-900 transition flex items-center gap-1"
                         >
-                          Details &rarr;
-                        </button>
+                          Room Info &rarr;
+                        </Link>
                         <button
                           type="button"
                           onClick={() => setEnquiryTargetRoom(room)}
@@ -934,8 +1155,13 @@ export default function HomePage() {
               >
                 <MessageSquare size={15} /> Enquire Now
               </button>
-              <Link className="discovery-button secondary flex-1 text-center" to={`/hostels/${selectedRoom.hostelId}`}>
-                Hostel Details &rarr;
+              <Link className="discovery-button secondary flex-1 text-center font-bold" to={`/rooms/${selectedRoom.id}`}>
+                View Full Room Details &rarr;
+              </Link>
+            </div>
+            <div className="mt-2 text-center">
+              <Link className="text-xs text-slate-500 hover:text-primary-700 transition underline" to={`/hostels/${selectedRoom.hostelId}`}>
+                Browse entire {selectedRoom.hostelName} property &rarr;
               </Link>
             </div>
           </section>

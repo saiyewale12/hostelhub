@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   MessageSquare,
+  Home,
 } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 
@@ -75,6 +76,11 @@ const NAV_ITEMS = [
     label: 'Owner onboarding',
     icon: <PlusCircle size={20} strokeWidth={2} />,
   },
+  {
+    to: '/admissions',
+    label: 'My Admission',
+    icon: <Home size={20} strokeWidth={2} />,
+  },
 ];
 
 export default function DashboardLayout({ adminPortal = false }: { adminPortal?: boolean }) {
@@ -85,10 +91,10 @@ export default function DashboardLayout({ adminPortal = false }: { adminPortal?:
     user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'
       ? '/superadmin'
       : user?.role === 'OWNER' || user?.role === 'ROOM_OWNER'
-      ? '/owner'
-      : user?.role === 'WARDEN'
-      ? '/warden'
-      : '/student';
+        ? '/owner'
+        : user?.role === 'WARDEN'
+          ? '/warden'
+          : '/student';
 
   const panelAccess: Record<string, string[]> = {
     SUPER_ADMIN: ['/dashboard', '/users', '/hostels', '/rooms', '/banners', '/owner-applications', '/reviews'],
@@ -96,8 +102,8 @@ export default function DashboardLayout({ adminPortal = false }: { adminPortal?:
     OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens'],
     ROOM_OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens'],
     WARDEN: ['/dashboard', '/enquiries', '/rooms', '/occupants'],
-    STUDENT: ['/dashboard', '/enquiries', '/onboarding'],
-    USER: ['/dashboard', '/enquiries', '/onboarding'],
+    STUDENT: ['/dashboard', '/enquiries', '/admissions'],
+    USER: ['/dashboard', '/enquiries', '/admissions'],
   };
 
   const navItems = NAV_ITEMS.filter((item) =>
@@ -153,7 +159,7 @@ export default function DashboardLayout({ adminPortal = false }: { adminPortal?:
 
       {/* Sidebar Navigation */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-primary-600 text-white border-r border-primary-700 flex flex-col transform transition-transform duration-200 ease-in-out md:translate-x-0 md:static ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-primary-600 text-white border-r border-primary-700 flex flex-col transform transition-transform duration-200 ease-in-out md:translate-x-0 md:sticky md:top-0 md:h-screen md:shrink-0 md:overflow-y-auto ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -197,10 +203,9 @@ export default function DashboardLayout({ adminPortal = false }: { adminPortal?:
               end={item.to === roleBasePath}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-secondary-100 text-primary-700 font-semibold'
-                    : 'text-white/85 hover:bg-white/10 hover:text-white'
+                `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isActive
+                  ? 'bg-secondary-100 text-primary-700 font-semibold'
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
                 }`
               }
             >

@@ -15,6 +15,8 @@ import DashboardPage from '../pages/DashboardPage';
 import UsersPage from '../pages/UsersPage';
 import HostelsPage from '../pages/HostelsPage';
 import HostelDetailsPage from '../pages/HostelDetailsPage';
+import AvailableRoomsPage from '../pages/AvailableRoomsPage';
+import RoomDetailsPage from '../pages/RoomDetailsPage';
 import RoomsPage from '../pages/RoomsPage';
 import AdminDashboardPage from '../pages/AdminDashboardPage';
 import AdminBannersPage from '../pages/AdminBannersPage';
@@ -25,6 +27,7 @@ import OwnerOccupantsPage from '../pages/OwnerOccupantsPage';
 import OwnerWardensPage from '../pages/OwnerWardensPage';
 import OwnerEnquiriesPage from '../pages/OwnerEnquiriesPage';
 import StudentEnquiriesPage from '../pages/StudentEnquiriesPage';
+import StudentAdmissionsPage from '../pages/StudentAdmissionsPage';
 import SuperAdminOwnerApplicationsPage from '../pages/SuperAdminOwnerApplicationsPage';
 
 import ProtectedRoute from '../components/ProtectedRoute';
@@ -37,12 +40,12 @@ function OnboardingRouteRedirect() {
     return <Navigate to="/signup?role=owner" replace />;
   }
   if (user.role === 'OWNER' || user.role === 'ROOM_OWNER') {
-    return <Navigate to="/owner" replace />;
+    return <Navigate to="/owner/onboarding" replace />;
   }
   if (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN') {
     return <Navigate to="/superadmin/owner-applications" replace />;
   }
-  return <Navigate to="/student/onboarding" replace />;
+  return <Navigate to="/student" replace />;
 }
 
 const router = createBrowserRouter([
@@ -77,6 +80,7 @@ const router = createBrowserRouter([
           { path: 'rooms', element: <RoomsPage /> },
           { path: 'occupants', element: <OwnerOccupantsPage /> },
           { path: 'wardens', element: <OwnerWardensPage /> },
+          { path: 'onboarding', element: <OwnerOnboardingPage /> },
         ],
       },
     ],
@@ -105,7 +109,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <DashboardPage /> },
           { path: 'enquiries', element: <StudentEnquiriesPage /> },
-          { path: 'onboarding', element: <OwnerOnboardingPage /> },
+          { path: 'admissions', element: <StudentAdmissionsPage /> },
         ],
       },
     ],
@@ -118,7 +122,8 @@ const router = createBrowserRouter([
       { path: 'about', element: <AboutPage /> },
       { path: 'hostels', element: <HostelsPage /> },
       { path: 'hostels/:id', element: <HostelDetailsPage /> },
-      { path: 'rooms', element: <RoomsPage /> },
+      { path: 'rooms', element: <AvailableRoomsPage /> },
+      { path: 'rooms/:id', element: <RoomDetailsPage /> },
       { path: 'features', element: <FeaturesPage /> },
       { path: 'onboarding', element: <OnboardingRouteRedirect /> },
       {

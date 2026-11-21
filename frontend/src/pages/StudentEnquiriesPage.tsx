@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import enquiryService from '../services/enquiryService';
 import EnquiryDiscussionThread from '../components/EnquiryDiscussionThread';
+import CustomSelect from '../components/CustomSelect';
 import type { Enquiry, EnquiryStatus } from '../types';
 
 export default function StudentEnquiriesPage() {
@@ -192,17 +193,18 @@ export default function StudentEnquiriesPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <select
+        <div className="w-full sm:w-60">
+          <CustomSelect
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="input bg-white text-xs sm:text-sm font-medium w-full sm:w-auto"
-          >
-            <option value="ALL">All Enquiries</option>
-            <option value="ACTIVE">Active (In Negotiation)</option>
-            <option value="FINALIZED">Finalized (Confirmed Stays)</option>
-            <option value="CLOSED">Closed / Withdrawn / Declined</option>
-          </select>
+            onChange={(val) => setStatusFilter(String(val))}
+            ariaLabel="Filter enquiries by status"
+            options={[
+              { value: 'ALL', label: 'All Enquiries' },
+              { value: 'ACTIVE', label: 'Active (In Negotiation)' },
+              { value: 'FINALIZED', label: 'Finalized (Confirmed Stays)' },
+              { value: 'CLOSED', label: 'Closed / Withdrawn / Declined' },
+            ]}
+          />
         </div>
       </div>
 

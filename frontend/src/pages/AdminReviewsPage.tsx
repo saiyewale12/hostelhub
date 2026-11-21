@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Star } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import type { PlatformReview, ReviewStatus } from '../types';
+import CustomSelect from '../components/CustomSelect';
 
 export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState<PlatformReview[]>([]);
@@ -226,19 +227,21 @@ export default function AdminReviewsPage() {
             </p>
 
             <form onSubmit={handleModerateWithResponse} className="mt-4 space-y-4">
-              <label className="block text-xs font-semibold text-slate-700">
-                Moderation Status
-                <select
-                  className="input mt-1 w-full text-sm bg-white"
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Moderation Status
+                </label>
+                <CustomSelect
                   value={targetStatus}
-                  onChange={(e) => setTargetStatus(e.target.value as ReviewStatus)}
-                >
-                  <option value="APPROVED">APPROVED (Visible to Public)</option>
-                  <option value="REJECTED">REJECTED (Rejected / Private)</option>
-                  <option value="HIDDEN">HIDDEN (Hidden from Public)</option>
-                  <option value="PENDING">PENDING (In Review)</option>
-                </select>
-              </label>
+                  onChange={(val) => setTargetStatus(val as ReviewStatus)}
+                  options={[
+                    { value: 'APPROVED', label: 'APPROVED (Visible to Public)' },
+                    { value: 'REJECTED', label: 'REJECTED (Rejected / Private)' },
+                    { value: 'HIDDEN', label: 'HIDDEN (Hidden from Public)' },
+                    { value: 'PENDING', label: 'PENDING (In Review)' },
+                  ]}
+                />
+              </div>
 
               <label className="block text-xs font-semibold text-slate-700">
                 Official Admin Response

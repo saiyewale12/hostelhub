@@ -9,6 +9,7 @@ import {
   Trash2,
   AlertTriangle,
   UserPlus,
+  X,
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 
@@ -303,9 +304,10 @@ export default function OwnerWardensPage() {
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-lg font-bold"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition"
+                aria-label="Close modal"
               >
-                ✕
+                <X size={20} />
               </button>
             </div>
 

@@ -2,49 +2,491 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 import { useAuth } from '../context/AuthContext';
-import type { Room, User } from '../types';
+import allocationService from '../services/allocationService';
+import enquiryService from '../services/enquiryService';
+import type { Room, User, RoomAllocation, Enquiry } from '../types';
+import {
+  Home,
+  MessageSquare,
+  IndianRupee,
+  ShieldCheck,
+  Building2,
+  Search,
+  ArrowRight,
+  MapPin,
+  Phone,
+  Sparkles,
+} from 'lucide-react';
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const isStudent = user?.role === 'STUDENT' || user?.role === 'USER';
+
+  // Owner/Warden state
   const [roomCount, setRoomCount] = useState<number | null>(null);
   const [availableBeds, setAvailableBeds] = useState<number | null>(null);
   const [userCount, setUserCount] = useState<number | null>(null);
+
+  // Student state
+  const [studentAllocations, setStudentAllocations] = useState<RoomAllocation[]>([]);
+  const [studentEnquiries, setStudentEnquiries] = useState<Enquiry[]>([]);
+
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
   const basePath = user?.role === 'OWNER' ? '/owner' : user?.role === 'WARDEN' ? '/warden' : '/student';
   const canViewUsers = user?.role === 'OWNER';
   const canManageRooms = user?.role === 'OWNER' || user?.role === 'WARDEN';
 
   useEffect(() => {
     let active = true;
-    const loadDashboard = async () => {
-      const roomRequest = apiClient.get<Room[]>('/api/rooms');
-      const userRequest = canViewUsers ? apiClient.get<User[]>('/api/users') : Promise.resolve(null);
-      const [roomResult, userResult] = await Promise.allSettled([roomRequest, userRequest]);
-      if (!active) return;
-      if (roomResult.status === 'fulfilled') {
-        setRoomCount(roomResult.value.data.length);
-        setAvailableBeds(roomResult.value.data.reduce((total, room) => total + Math.max(0, room.capacity - room.occupiedBeds), 0));
-      }
-      if (userResult.status === 'fulfilled' && userResult.value) setUserCount(userResult.value.data.length);
-      if (roomResult.status === 'rejected' && (!canViewUsers || userResult.status === 'rejected')) {
-        setError('Workspace data is unavailable. Your account may not have a hostel assignment or access.');
+
+    const loadData = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        if (isStudent) {
+          const [allocRes, enqRes] = await Promise.allSettled([
+            allocationService.getMyAllocations(),
+            enquiryService.getMyEnquiries(),
+          ]);
+
+          if (!active) return;
+          if (allocRes.status === 'fulfilled') {
+            setStudentAllocations(allocRes.value);
+          }
+          if (enqRes.status === 'fulfilled') {
+            setStudentEnquiries(enqRes.value);
+          }
+          if (allocRes.status === 'rejected' && enqRes.status === 'rejected') {
+            setError('Could not load your student dashboard information.');
+          }
+        } else {
+          const roomRequest = apiClient.get<Room[]>('/api/rooms');
+          const userRequest = canViewUsers ? apiClient.get<User[]>('/api/users') : Promise.resolve(null);
+          const [roomResult, userResult] = await Promise.allSettled([roomRequest, userRequest]);
+
+          if (!active) return;
+          if (roomResult.status === 'fulfilled') {
+            setRoomCount(roomResult.value.data.length);
+            setAvailableBeds(
+              roomResult.value.data.reduce(
+                (total, room) => total + Math.max(0, room.capacity - room.occupiedBeds),
+                0
+              )
+            );
+          }
+          if (userResult.status === 'fulfilled' && userResult.value) {
+            setUserCount(userResult.value.data.length);
+          }
+          if (roomResult.status === 'rejected' && (!canViewUsers || userResult.status === 'rejected')) {
+            setError('Workspace data is unavailable. Your account may not have a hostel assignment or access.');
+          }
+        }
+      } catch (err: any) {
+        if (active) setError('An unexpected error occurred while loading dashboard data.');
+      } finally {
+        if (active) setLoading(false);
       }
     };
-    void loadDashboard();
-    return () => { active = false; };
-  }, [canViewUsers]);
 
+    void loadData();
+    return () => {
+      active = false;
+    };
+  }, [isStudent, canViewUsers]);
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-20 text-center sm:px-6 lg:px-8">
+        <svg className="mx-auto h-8 w-8 animate-spin text-primary-700" viewBox="0 0 24 24" fill="none">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p className="mt-3 text-sm text-slate-500">Loading your workspace...</p>
+      </div>
+    );
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // STUDENT DASHBOARD VIEW
+  // ───────────────────────────────────────────────────────────────────────────
+  if (isStudent) {
+    const activeAllocation = studentAllocations.find((a) => a.status === 'ACTIVE') || studentAllocations[0];
+    const pendingProposalsCount = studentEnquiries.filter(
+      (e) => e.status === 'TERMS_PROPOSED' || e.status === 'AWAITING_STUDENT_ACCEPTANCE'
+    ).length;
+    const hasDocsOnFile =
+      activeAllocation?.passportPhotoUrl ||
+      studentEnquiries.some((e) => e.passportPhotoUrl);
+
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+        {/* Student Welcome Header */}
+        <div className="border-b border-slate-200 pb-6">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary-700">Student Resident Portal</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+            Welcome, {user?.name || 'Student'}
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Track your room enquiries, review owner rental offers, manage your confirmed hostel admissions, and view verified ID documents.
+          </p>
+        </div>
+
+        {error && (
+          <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 flex items-center justify-between">
+            <span>{error}</span>
+            <button className="font-semibold underline text-amber-900" onClick={() => window.location.reload()}>Retry</button>
+          </div>
+        )}
+
+        {/* Student Metrics Strip */}
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Active Admission */}
+          <Link
+            to="/student/admissions"
+            className="rounded-2xl border border-secondary-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Allocated Room</span>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary-100 text-primary-800">
+                <Home size={18} />
+              </div>
+            </div>
+            <p className="mt-3 text-2xl font-bold text-slate-900">
+              {activeAllocation ? `Room ${activeAllocation.roomNumber}` : 'Not Allocated'}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 truncate">
+              {activeAllocation ? `${activeAllocation.hostelName || 'Hostel'} · ₹${activeAllocation.agreedRentAmount?.toLocaleString('en-IN')}/mo` : 'No active accommodation'}
+            </p>
+            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary-700">
+              {activeAllocation ? 'View Allocation Details →' : 'Explore Rooms →'}
+            </span>
+          </Link>
+
+          {/* Enquiries Count */}
+          <Link
+            to="/student/enquiries"
+            className="rounded-2xl border border-secondary-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">My Enquiries</span>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary-100 text-primary-800">
+                <MessageSquare size={18} />
+              </div>
+            </div>
+            <p className="mt-3 text-2xl font-bold text-slate-900">
+              {studentEnquiries.length}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Active chats &amp; discussions
+            </p>
+            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary-700">
+              Manage Enquiries →
+            </span>
+          </Link>
+
+          {/* Rental Proposals */}
+          <Link
+            to="/student/enquiries"
+            className={`rounded-2xl border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${pendingProposalsCount > 0
+              ? 'border-amber-300 bg-amber-50/60'
+              : 'border-secondary-200 bg-white'
+              }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Pending Offers</span>
+              <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${pendingProposalsCount > 0 ? 'bg-amber-200 text-amber-900' : 'bg-secondary-100 text-primary-800'}`}>
+                <IndianRupee size={18} />
+              </div>
+            </div>
+            <p className="mt-3 text-2xl font-bold text-slate-900">
+              {pendingProposalsCount}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {pendingProposalsCount > 0 ? 'Action required: Review offer!' : 'No pending offers'}
+            </p>
+            <span className={`mt-3 inline-flex items-center gap-1 text-xs font-bold ${pendingProposalsCount > 0 ? 'text-amber-800' : 'text-primary-700'}`}>
+              {pendingProposalsCount > 0 ? 'Review & Accept Offer →' : 'View Offers →'}
+            </span>
+          </Link>
+
+          {/* ID Documents Status */}
+          <Link
+            to="/student/admissions"
+            className="rounded-2xl border border-secondary-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">ID Verification</span>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary-100 text-primary-800">
+                <ShieldCheck size={18} />
+              </div>
+            </div>
+            <p className="mt-3 text-2xl font-bold text-slate-900">
+              {hasDocsOnFile ? 'On File' : 'Ready'}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {hasDocsOnFile ? 'Passport photo & Aadhaar' : 'Submitted on admission'}
+            </p>
+            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary-700">
+              Check ID Documents →
+            </span>
+          </Link>
+        </div>
+
+        {/* Active Accommodation Banner (or Explore Banner if not yet staying) */}
+        {activeAllocation ? (
+          <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-emerald-50/50 p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/70 pb-4">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 border border-emerald-300 px-3 py-0.5 text-xs font-bold text-emerald-800">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  Active Accommodation
+                </span>
+                <span className="text-xs font-semibold text-emerald-900">
+                  Admission Ref #{activeAllocation.id}
+                </span>
+              </div>
+              <Link
+                to="/student/admissions"
+                className="btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold shadow-xs bg-emerald-700 hover:bg-emerald-800"
+              >
+                View Full Room &amp; Landlord Details <ArrowRight size={13} />
+              </Link>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+              <div>
+                <span className="text-slate-500 block">Hostel Residence</span>
+                <strong className="text-sm text-slate-900 block mt-0.5">{activeAllocation.hostelName || 'Hostel'}</strong>
+                {activeAllocation.hostelAddress && (
+                  <span className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
+                    <MapPin size={11} className="shrink-0" /> {activeAllocation.hostelAddress}
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <span className="text-slate-500 block">Room &amp; Slot</span>
+                <strong className="text-sm text-primary-900 block mt-0.5">
+                  Room {activeAllocation.roomNumber} ({activeAllocation.allocationType === 'WHOLE_ROOM' ? 'Whole Room' : `Bed #${activeAllocation.bedNumber}`})
+                </strong>
+                <span className="text-[11px] text-slate-500">Floor {activeAllocation.roomFloor ?? 1} · {activeAllocation.occupancyType || 'Standard'}</span>
+              </div>
+
+              <div>
+                <span className="text-slate-500 block">Agreed Rent &amp; Deposit</span>
+                <strong className="text-sm text-emerald-800 block mt-0.5">
+                  ₹{activeAllocation.agreedRentAmount?.toLocaleString('en-IN')}/mo
+                </strong>
+                <span className="text-[11px] text-slate-500">
+                  Deposit: ₹{activeAllocation.agreedDepositAmount?.toLocaleString('en-IN')} ({activeAllocation.depositPaid ? 'Paid' : 'Pending'})
+                </span>
+              </div>
+
+              <div>
+                <span className="text-slate-500 block">Property Landlord</span>
+                <strong className="text-sm text-slate-900 block mt-0.5">{activeAllocation.ownerName || 'Hostel Owner'}</strong>
+                {activeAllocation.ownerPhone && (
+                  <a href={`tel:${activeAllocation.ownerPhone}`} className="text-[11px] text-primary-700 font-semibold hover:underline flex items-center gap-1 mt-0.5">
+                    <Phone size={10} /> {activeAllocation.ownerPhone}
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-secondary-300 bg-secondary-50/60 p-6 shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary-200 px-2.5 py-0.5 text-xs font-bold text-primary-800">
+                <Sparkles size={13} /> Find Your Ideal Living Space
+              </span>
+              <h3 className="text-lg font-bold text-slate-900">Looking for student accommodation?</h3>
+              <p className="text-xs text-slate-600 max-w-xl">
+                Browse verified student hostels and rooms with transparent pricing, zero surprise fees, and direct owner discussions. Once your booking is accepted, your allocated room will be displayed here.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <Link to="/rooms" className="btn-primary px-5 py-2.5 text-xs font-bold shadow-sm">
+                Explore Available Rooms
+              </Link>
+              <Link to="/hostels" className="btn-secondary px-4 py-2.5 text-xs font-semibold">
+                Browse Hostels
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Quick Actions Grid */}
+        <div>
+          <h2 className="text-base font-bold text-slate-900 mb-4">Quick Student Actions</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              to="/rooms"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-primary-300 hover:shadow-md"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-700 mb-3">
+                <Search size={20} />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">Search Rooms</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Filter by price, occupancy type, amenities, and proximity.
+              </p>
+            </Link>
+
+            <Link
+              to="/hostels"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-primary-300 hover:shadow-md"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-700 mb-3">
+                <Building2 size={20} />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">Explore Hostels</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                View verified student hostels, warden contacts, and security policies.
+              </p>
+            </Link>
+
+            <Link
+              to="/student/enquiries"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-primary-300 hover:shadow-md"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-700 mb-3">
+                <MessageSquare size={20} />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">My Enquiries</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Chat with owners, negotiate rent, and submit ID verification documents.
+              </p>
+            </Link>
+
+            <Link
+              to="/student/admissions"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-primary-300 hover:shadow-md"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-700 mb-3">
+                <Home size={20} />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">My Admission &amp; Room</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                View room slot, landlord contact, deposit status, and ID documents on record.
+              </p>
+            </Link>
+          </div>
+        </div>
+
+        {/* Recent Enquiries Preview (if any) */}
+        {studentEnquiries.length > 0 && (
+          <div className="rounded-2xl border border-secondary-200 bg-white p-6 shadow-xs">
+            <div className="flex items-center justify-between border-b border-secondary-100 pb-3">
+              <h2 className="text-base font-bold text-slate-900">Recent Enquiry Threads</h2>
+              <Link to="/student/enquiries" className="text-xs font-bold text-primary-700 hover:underline">
+                View All ({studentEnquiries.length}) →
+              </Link>
+            </div>
+            <div className="mt-4 divide-y divide-slate-100">
+              {studentEnquiries.slice(0, 3).map((enq) => (
+                <div key={enq.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900">{enq.hostelName}</span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                        Room {enq.roomNumber}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Move-in: {enq.preferredMoveInDate} · {enq.requestedBeds} bed(s) · Ref: {enq.referenceNumber}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="rounded-full bg-secondary-100 px-2.5 py-0.5 text-[11px] font-bold text-primary-800">
+                      {enq.status.replace(/_/g, ' ')}
+                    </span>
+                    <Link
+                      to="/student/enquiries"
+                      className="btn-secondary px-3 py-1 text-xs font-semibold"
+                    >
+                      Open Chat
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // OWNER / WARDEN DASHBOARD VIEW
+  // ───────────────────────────────────────────────────────────────────────────
   const metrics: Array<[string, number | null, string]> = [
-    [user?.role === 'STUDENT' ? 'Rooms in your hostel' : 'Rooms in your workspace', roomCount, canManageRooms ? `${basePath}/rooms` : '/rooms'],
+    ['Rooms in your workspace', roomCount, canManageRooms ? `${basePath}/rooms` : '/rooms'],
     ['Available beds in your hostel', availableBeds, canManageRooms ? `${basePath}/rooms` : '/rooms'],
     ...(userCount === null ? [] : [['Users in your hostel scope', userCount, `${basePath}/users`] as [string, number | null, string]]),
   ];
-  const roleLabel = user?.role === 'STUDENT' ? 'Student' : user?.role === 'WARDEN' ? 'Warden' : 'Owner';
+  const roleLabel = user?.role === 'WARDEN' ? 'Warden' : 'Owner';
 
-  return <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
-    <div className="mb-8"><p className="text-sm font-semibold uppercase tracking-wider text-primary-700">{roleLabel} workspace</p><h1 className="mt-1 text-3xl font-bold text-gray-900">Welcome, {user?.name || 'back'}</h1><p className="mt-2 text-gray-600">This workspace is limited to the panels and hostel-scoped records available to your authenticated role.</p></div>
-    {error && <div role="alert" className="mb-6 rounded-xl border border-amber-300 bg-white p-4 text-amber-950">{error} <button className="font-semibold underline" onClick={() => window.location.reload()}>Retry</button></div>}
-    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value, to]) => <Link key={label} to={to} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><p className="text-sm font-medium text-gray-600">{label}</p><p className="mt-3 text-3xl font-bold text-gray-900">{value ?? '—'}</p><span className="mt-4 inline-block text-sm font-semibold text-primary-700">{canManageRooms ? 'Open rooms →' : 'View room information →'}</span></Link>)}</div>
-    <section className="mt-8 rounded-2xl border border-gray-200 bg-white p-6"><h2 className="text-lg font-bold text-gray-900">Your workspace</h2><p className="mt-2 text-sm leading-6 text-gray-600">Rent, payments, enquiries, notifications, expenses, and inventory are not shown because the backend does not currently expose those features.</p><div className="mt-4 flex flex-wrap gap-3">{canManageRooms ? <Link className="btn-primary px-4 py-2" to={`${basePath}/rooms`}>Manage rooms</Link> : <Link className="btn-primary px-4 py-2" to="/rooms">View room information</Link>}{canViewUsers && <Link className="btn-secondary px-4 py-2" to={`${basePath}/users`}>View hostel users</Link>}{user?.role === 'OWNER' && <Link className="btn-secondary px-4 py-2" to="/owner/onboarding">Apply to onboard a property</Link>}</div></section>
-  </div>;
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-8">
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary-700">{roleLabel} Operations Workspace</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Welcome, {user?.name || 'back'}</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Manage your rooms, inspect occupants, review incoming tenant enquiries, and configure your property listings.
+        </p>
+      </div>
+
+      {error && (
+        <div role="alert" className="mb-6 rounded-xl border border-amber-300 bg-white p-4 text-sm text-amber-950">
+          {error}{' '}
+          <button className="font-semibold underline" onClick={() => window.location.reload()}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {metrics.map(([label, value, to]) => (
+          <Link
+            key={label}
+            to={to}
+            className="rounded-2xl border border-secondary-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+            <p className="mt-3 text-3xl font-bold text-slate-900">{value ?? '—'}</p>
+            <span className="mt-4 inline-block text-xs font-bold text-primary-700">
+              {canManageRooms ? 'Open rooms & allocations →' : 'View room information →'}
+            </span>
+          </Link>
+        ))}
+      </div>
+
+      <section className="mt-8 rounded-2xl border border-secondary-200 bg-white p-6 shadow-xs">
+        <h2 className="text-base font-bold text-slate-900">Quick Property Management</h2>
+        <p className="mt-1 text-xs leading-5 text-slate-600">
+          Access your daily hostel management tools, allocate vacant beds to students, track resident rent deposits, and manage property wardens.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {canManageRooms && (
+            <Link className="btn-primary px-4 py-2 text-xs font-bold" to={`${basePath}/rooms`}>
+              Manage Rooms &amp; Vacancies
+            </Link>
+          )}
+          <Link className="btn-secondary px-4 py-2 text-xs font-semibold" to={`${basePath}/enquiries`}>
+            Tenant Enquiries &amp; Proposals
+          </Link>
+          <Link className="btn-secondary px-4 py-2 text-xs font-semibold" to={`${basePath}/occupants`}>
+            Room Occupants &amp; ID Proofs
+          </Link>
+          {canViewUsers && (
+            <Link className="btn-secondary px-4 py-2 text-xs font-semibold" to={`${basePath}/users`}>
+              Hostel Users
+            </Link>
+          )}
+        </div>
+      </section>
+    </div>
+  );
 }

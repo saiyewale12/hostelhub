@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, useRef, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, X, Check } from 'lucide-react';
+import { Plus, X, Upload, Loader2, Check } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { useAuth } from '../context/AuthContext';
+import { roomService } from '../services/roomService';
 import EnquiryModal, { type RoomEnquiryTarget } from '../components/EnquiryModal';
+import CustomSelect from '../components/CustomSelect';
 import type {
   Room,
   RoomStatus,
@@ -12,6 +14,19 @@ import type {
   RoomAllocation,
   AllocationType,
 } from '../types';
+
+const POPULAR_AMENITY_SUGGESTIONS = [
+  'Wi-Fi',
+  'Air Conditioning (AC)',
+  'Attached Bathroom',
+  'Private Balcony',
+  'Study Desk & Chair',
+  'Cupboard / Wardrobe',
+  'Geyser / Hot Water',
+  'Power Backup',
+  'Daily Housekeeping',
+  'Mess / Meals Included',
+];
 
 interface RoomFormState {
   roomNumber: string;
@@ -44,7 +59,7 @@ const emptyForm: RoomFormState = {
   depositAmount: 10000,
   currency: 'INR',
   depositBasis: 'PER_BED',
-  amenities: 'Wi-Fi, AC, Attached Bath',
+  amenities: 'High-Speed Wi-Fi, Air Conditioning (AC), Attached Bathroom',
   description: '',
   imageUrl: '',
   roomTypeName: '',
@@ -69,6 +84,8 @@ export default function RoomsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Room | null>(null);
   const [form, setForm] = useState<RoomFormState>(emptyForm);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -247,6 +264,35 @@ export default function RoomsPage() {
     }));
   };
 
+  const appendAmenity = (name: string) => {
+    const currentList = form.amenities
+      ? form.amenities.split(',').map((a) => a.trim()).filter(Boolean)
+      : [];
+    if (!currentList.some((a) => a.toLowerCase() === name.toLowerCase())) {
+      const updated = [...currentList, name].join(', ');
+      setForm((prev) => ({ ...prev, amenities: updated }));
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    setFormError('');
+    try {
+      const url = await roomService.uploadPhoto(file);
+      setForm((prev) => ({ ...prev, imageUrl: url }));
+    } catch (err: any) {
+      setFormError(
+        err.response?.data?.message ||
+        'Failed to upload image. Please ensure it is a JPEG, PNG, or WebP under 10MB.'
+      );
+    } finally {
+      setUploadingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   const saveRoom = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (form.occupiedBeds > form.capacity) {
@@ -402,17 +448,20 @@ export default function RoomsPage() {
           placeholder="Search by room number..."
           aria-label="Search rooms"
         />
-        <select
-          className="input max-w-xs bg-white"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as any)}
-        >
-          <option value="ALL">All room statuses</option>
-          <option value="AVAILABLE">AVAILABLE</option>
-          <option value="OCCUPIED">OCCUPIED</option>
-          <option value="FULL">FULL</option>
-          <option value="MAINTENANCE">MAINTENANCE</option>
-        </select>
+        <div className="w-full sm:w-64">
+          <CustomSelect
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val as any)}
+            ariaLabel="Filter rooms by status"
+            options={[
+              { value: 'ALL', label: 'All room statuses' },
+              { value: 'AVAILABLE', label: 'AVAILABLE' },
+              { value: 'OCCUPIED', label: 'OCCUPIED' },
+              { value: 'FULL', label: 'FULL' },
+              { value: 'MAINTENANCE', label: 'MAINTENANCE' },
+            ]}
+          />
+        </div>
         <button
           type="button"
           className="btn-secondary px-4 py-2"
@@ -509,19 +558,21 @@ export default function RoomsPage() {
                     onChange={(e) => setForm({ ...form, floor: Number(e.target.value) })}
                   />
                 </label>
-                <label className="text-sm font-medium text-slate-700">
-                  Occupancy Type *
-                  <select
-                    className="input mt-1 bg-white font-medium"
+                <div>
+                  <label className="text-sm font-medium text-slate-700 block mb-1">
+                    Occupancy Type *
+                  </label>
+                  <CustomSelect
                     value={form.occupancyType}
-                    onChange={(e) => handleOccupancyChange(e.target.value as OccupancyType)}
-                  >
-                    <option value="1P">1P — Single Occupancy (1 Bed)</option>
-                    <option value="2P">2P — Double Sharing (2 Beds)</option>
-                    <option value="3P">3P — Triple Sharing (3 Beds)</option>
-                    <option value="4P">4P — Four Sharing (4 Beds)</option>
-                  </select>
-                </label>
+                    onChange={(val) => handleOccupancyChange(val as OccupancyType)}
+                    options={[
+                      { value: '1P', label: '1P — Single Occupancy (1 Bed)' },
+                      { value: '2P', label: '2P — Double Sharing (2 Beds)' },
+                      { value: '3P', label: '3P — Triple Sharing (3 Beds)' },
+                      { value: '4P', label: '4P — Four Sharing (4 Beds)' },
+                    ]}
+                  />
+                </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -560,40 +611,130 @@ export default function RoomsPage() {
                     onChange={(e) => setForm({ ...form, depositAmount: Number(e.target.value) })}
                   />
                 </label>
-                <label className="text-sm font-medium text-slate-700">
-                  Deposit Basis *
-                  <select
-                    className="input mt-1 bg-white"
+                <div>
+                  <label className="text-sm font-medium text-slate-700 block mb-1">
+                    Deposit Basis *
+                  </label>
+                  <CustomSelect
                     value={form.depositBasis}
-                    onChange={(e) => setForm({ ...form, depositBasis: e.target.value as DepositBasis })}
-                  >
-                    <option value="PER_BED">PER_BED</option>
-                    <option value="PER_ROOM">PER_ROOM</option>
-                    <option value="PER_OCCUPANT">PER_OCCUPANT</option>
-                  </select>
-                </label>
+                    onChange={(val) => setForm({ ...form, depositBasis: val as DepositBasis })}
+                    options={[
+                      { value: 'PER_BED', label: 'PER_BED' },
+                      { value: 'PER_ROOM', label: 'PER_ROOM' },
+                      { value: 'PER_OCCUPANT', label: 'PER_OCCUPANT' },
+                    ]}
+                  />
+                </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-medium text-slate-700">
-                  Amenities (comma-separated)
+                  Room Type / Category Name (optional)
                   <input
+                    type="text"
                     className="input mt-1"
-                    placeholder="Wi-Fi, AC, Attached Bath, Balcony"
-                    value={form.amenities}
-                    onChange={(e) => setForm({ ...form, amenities: e.target.value })}
+                    placeholder="e.g. Deluxe AC Double Room"
+                    value={form.roomTypeName}
+                    onChange={(e) => setForm({ ...form, roomTypeName: e.target.value })}
                   />
                 </label>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Amenities (comma-separated)
+                    <input
+                      className="input mt-1"
+                      placeholder="Wi-Fi, AC, Attached Bath, Balcony"
+                      value={form.amenities}
+                      onChange={(e) => setForm({ ...form, amenities: e.target.value })}
+                    />
+                  </label>
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <span className="text-[11px] text-slate-400 mr-0.5">Quick add:</span>
+                    {POPULAR_AMENITY_SUGGESTIONS.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => appendAmenity(tag)}
+                        className="rounded bg-slate-100 hover:bg-primary-50 hover:text-primary-700 px-2 py-0.5 text-[11px] font-medium text-slate-600 transition"
+                      >
+                        + {tag}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
                 <label className="text-sm font-medium text-slate-700">
-                  Image URL
-                  <input
-                    type="url"
-                    className="input mt-1"
-                    placeholder="https://example.com/room.jpg"
-                    value={form.imageUrl}
-                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  />
+                  Room Image URL / Upload Photo
+                  <div className="mt-1 flex gap-2">
+                    <input
+                      type="url"
+                      className="input flex-1"
+                      placeholder="https://example.com/room.jpg or upload below"
+                      value={form.imageUrl}
+                      onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                    />
+                    {form.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setForm({ ...form, imageUrl: '' })}
+                        className="btn-secondary px-3 text-xs"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 </label>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold shadow-2xs"
+                  >
+                    {uploadingPhoto ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin text-primary-600" />
+                        Uploading photo...
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={14} />
+                        Upload Photo from Device
+                      </>
+                    )}
+                  </button>
+                  <span className="text-[11px] text-slate-400">
+                    Saves to secure backend storage (JPEG, PNG, WebP up to 10MB)
+                  </span>
+                </div>
+
+                {form.imageUrl && (
+                  <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                    <img
+                      src={form.imageUrl}
+                      alt="Room preview"
+                      className="h-14 w-20 rounded-lg object-cover border border-slate-200 bg-white"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src =
+                          'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=400&q=80';
+                      }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-slate-800">Photo Attached</p>
+                      <p className="text-[11px] text-slate-500 truncate">{form.imageUrl}</p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <label className="block text-sm font-medium text-slate-700">
@@ -606,6 +747,7 @@ export default function RoomsPage() {
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                 />
               </label>
+
 
               <div className="flex items-center gap-2 pt-2">
                 <input
@@ -767,33 +909,36 @@ export default function RoomsPage() {
               </h3>
               <form onSubmit={handleCreateAllocation} className="mt-3 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Allocation Model *
-                    <select
-                      className="input mt-1 bg-white text-sm"
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">
+                      Allocation Model *
+                    </label>
+                    <CustomSelect
                       value={allocType}
-                      onChange={(e) => setAllocType(e.target.value as AllocationType)}
-                    >
-                      <option value="BED">Individual Bed Allocation</option>
-                      <option value="WHOLE_ROOM">Whole Room Allocation</option>
-                    </select>
-                  </label>
+                      onChange={(val) => setAllocType(val as AllocationType)}
+                      size="sm"
+                      options={[
+                        { value: 'BED', label: 'Individual Bed Allocation' },
+                        { value: 'WHOLE_ROOM', label: 'Whole Room Allocation' },
+                      ]}
+                    />
+                  </div>
 
                   {allocType === 'BED' && (
-                    <label className="text-xs font-semibold text-slate-700">
-                      Bed Slot (1 to {selectedRoom.capacity}) *
-                      <select
-                        className="input mt-1 bg-white text-sm"
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700 block mb-1">
+                        Bed Slot (1 to {selectedRoom.capacity}) *
+                      </label>
+                      <CustomSelect
                         value={bedNumber}
-                        onChange={(e) => setBedNumber(Number(e.target.value))}
-                      >
-                        {Array.from({ length: selectedRoom.capacity }, (_, i) => i + 1).map((b) => (
-                          <option key={b} value={b}>
-                            Bed #{b}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        onChange={(val) => setBedNumber(Number(val))}
+                        size="sm"
+                        options={Array.from({ length: selectedRoom.capacity }, (_, i) => i + 1).map((b) => ({
+                          value: b,
+                          label: `Bed #${b}`,
+                        }))}
+                      />
+                    </div>
                   )}
 
                   <label className="text-xs font-semibold text-slate-700">
@@ -861,18 +1006,21 @@ export default function RoomsPage() {
                       onChange={(e) => setAgreedDeposit(Number(e.target.value))}
                     />
                   </label>
-                  <label className="text-xs font-semibold text-slate-700">
-                    Deposit Basis
-                    <select
-                      className="input mt-1 bg-white text-sm"
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">
+                      Deposit Basis
+                    </label>
+                    <CustomSelect
                       value={agreedBasis}
-                      onChange={(e) => setAgreedBasis(e.target.value as DepositBasis)}
-                    >
-                      <option value="PER_BED">PER_BED</option>
-                      <option value="PER_ROOM">PER_ROOM</option>
-                      <option value="PER_OCCUPANT">PER_OCCUPANT</option>
-                    </select>
-                  </label>
+                      onChange={(val) => setAgreedBasis(val as DepositBasis)}
+                      size="sm"
+                      options={[
+                        { value: 'PER_BED', label: 'PER_BED' },
+                        { value: 'PER_ROOM', label: 'PER_ROOM' },
+                        { value: 'PER_OCCUPANT', label: 'PER_OCCUPANT' },
+                      ]}
+                    />
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 pt-1">
@@ -1072,6 +1220,9 @@ export default function RoomsPage() {
                                 depositBasis: room.depositBasis,
                                 hostelId: room.hostelId,
                                 hostelName: 'Hostel Property',
+                                imageUrl: room.imageUrl,
+                                amenities: room.amenities,
+                                description: room.description,
                               })
                             }
                             className="btn-primary px-3 py-1.5 text-xs font-semibold shadow-xs"

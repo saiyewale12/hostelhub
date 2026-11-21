@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, CheckCircle2, AlertCircle, Building2, Calendar, Users, MessageSquare, Send } from 'lucide-react';
+import { X, CheckCircle2, AlertCircle, Building2, Calendar, Users, MessageSquare, Send, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import enquiryService from '../services/enquiryService';
 import type { Enquiry } from '../types';
+import CustomSelect from './CustomSelect';
 
 export interface RoomEnquiryTarget {
   id: number;
@@ -18,6 +19,9 @@ export interface RoomEnquiryTarget {
   hostelId: number;
   hostelName: string;
   hostelAddress?: string;
+  imageUrl?: string;
+  amenities?: string;
+  description?: string;
 }
 
 interface EnquiryModalProps {
@@ -191,35 +195,85 @@ export default function EnquiryModal({ isOpen, onClose, room, onSuccess }: Enqui
         ) : (
           /* Form View */
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            {/* Property Summary Card */}
-            <div className="rounded-xl border border-secondary-200 bg-secondary-50/60 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">{room.hostelName}</h4>
-                  <p className="text-xs text-slate-600 mt-0.5">{room.hostelAddress || 'Address on file'}</p>
-                  <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">
-                    <span className="rounded bg-white px-2 py-0.5 border border-slate-200">
-                      Room {room.roomNumber} (Floor {room.floor ?? 1})
-                    </span>
-                    <span className="rounded bg-white px-2 py-0.5 border border-slate-200">
-                      {room.occupancyType ? `${room.occupancyType} Sharing` : `${room.capacity} Beds`}
-                    </span>
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 border border-emerald-200 text-emerald-800">
-                      {room.availableBeds} bed(s) available
-                    </span>
+            {/* Property Summary Card with Dynamic Room Photo, Amenities, and Details */}
+            <div className="rounded-xl border border-secondary-200 bg-secondary-50/60 overflow-hidden">
+              {room.imageUrl && (
+                <div className="relative aspect-[21/9] w-full bg-slate-100 overflow-hidden border-b border-secondary-200/80">
+                  <img
+                    src={room.imageUrl}
+                    alt={`Room ${room.roomNumber} photo`}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
+                  <div className="absolute bottom-2.5 left-3 flex items-center gap-1.5 rounded-full bg-white/90 backdrop-blur-md px-2.5 py-0.5 text-[11px] font-bold text-slate-800 shadow-sm">
+                    Room {room.roomNumber} &bull; Floor {room.floor ?? 1}
+                  </div>
+                  <div className="absolute bottom-2.5 right-3 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-sm">
+                    {room.availableBeds} bed(s) available
                   </div>
                 </div>
+              )}
 
-                {room.rentAmount && room.rentAmount > 0 && (
-                  <div className="text-right shrink-0">
-                    <div className="text-sm font-bold text-slate-900">
-                      ₹{room.rentAmount.toLocaleString()} <span className="text-[10px] text-slate-500 font-normal">/mo</span>
+              <div className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h4 className="font-bold text-slate-900 text-sm">{room.hostelName}</h4>
+                    <p className="text-xs text-slate-600 mt-0.5">{room.hostelAddress || 'Address on file'}</p>
+                    <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">
+                      <span className="rounded bg-white px-2 py-0.5 border border-slate-200">
+                        Room {room.roomNumber} (Floor {room.floor ?? 1})
+                      </span>
+                      <span className="rounded bg-white px-2 py-0.5 border border-slate-200">
+                        {room.occupancyType ? `${room.occupancyType} Sharing` : `${room.capacity} Beds`}
+                      </span>
+                      <span className="rounded bg-emerald-50 px-2 py-0.5 border border-emerald-200 text-emerald-800">
+                        {room.availableBeds} bed(s) available
+                      </span>
                     </div>
-                    {room.depositAmount && room.depositAmount > 0 && (
-                      <div className="text-[11px] text-slate-500">
-                        Dep: ₹{room.depositAmount.toLocaleString()}
+                  </div>
+
+                  {room.rentAmount && room.rentAmount > 0 && (
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-bold text-slate-900">
+                        ₹{room.rentAmount.toLocaleString()} <span className="text-[10px] text-slate-500 font-normal">/mo</span>
                       </div>
-                    )}
+                      {room.depositAmount && room.depositAmount > 0 && (
+                        <div className="text-[11px] text-slate-500">
+                          Dep: ₹{room.depositAmount.toLocaleString()} ({room.depositBasis ?? 'PER_BED'})
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Dynamic Amenities from Room Listing */}
+                {room.amenities && (
+                  <div className="mt-3 pt-3 border-t border-secondary-200/60">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+                      Included Room Amenities
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {room.amenities.split(',').map((amenity, idx) => {
+                        const clean = amenity.trim();
+                        if (!clean) return null;
+                        return (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 border border-slate-200 shadow-2xs"
+                          >
+                            <Sparkles size={11} className="text-primary-600" />
+                            {clean}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Dynamic Room Description */}
+                {room.description && (
+                  <div className="mt-2.5 text-xs text-slate-600 italic bg-white/70 p-2.5 rounded-lg border border-slate-200/80">
+                    &ldquo;{room.description}&rdquo;
                   </div>
                 )}
               </div>
@@ -246,18 +300,15 @@ export default function EnquiryModal({ isOpen, onClose, room, onSuccess }: Enqui
                     Number of Occupants (Beds) *
                   </span>
                 </label>
-                <select
-                  required
+                <CustomSelect
                   value={requestedBeds}
-                  onChange={(e) => setRequestedBeds(Number(e.target.value))}
-                  className="input w-full bg-white text-sm"
-                >
-                  {Array.from({ length: maxBeds }, (_, i) => i + 1).map((qty) => (
-                    <option key={qty} value={qty}>
-                      {qty} {qty === 1 ? 'bed (Single applicant)' : `beds (${qty} applicants/group)`}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setRequestedBeds(Number(val))}
+                  ariaLabel="Number of Occupants"
+                  options={Array.from({ length: maxBeds }, (_, i) => i + 1).map((qty) => ({
+                    value: qty,
+                    label: `${qty} ${qty === 1 ? 'bed (Single applicant)' : `beds (${qty} applicants/group)`}`,
+                  }))}
+                />
                 <span className="text-[11px] text-slate-500 mt-1 block">
                   Capacity requested will be verified with the owner.
                 </span>

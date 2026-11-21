@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Star, Plus } from 'lucide-react';
+import { CheckCircle2, Star, Plus, X } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import type { Banner } from '../types';
 import heroBuilding from '../assets/hostel/hero-hostel-building.jpg';
@@ -314,10 +314,11 @@ export default function AdminBannersPage() {
               </div>
               <button
                 type="button"
-                className="text-slate-400 hover:text-slate-600 text-xl font-bold"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition"
                 onClick={() => setModalOpen(false)}
+                aria-label="Close modal"
               >
-                ✕
+                <X size={20} />
               </button>
             </div>
 

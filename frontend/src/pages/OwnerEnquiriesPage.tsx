@@ -9,6 +9,7 @@ import {
 import apiClient from '../services/apiClient';
 import enquiryService from '../services/enquiryService';
 import EnquiryDiscussionThread from '../components/EnquiryDiscussionThread';
+import CustomSelect from '../components/CustomSelect';
 import type { Enquiry, Room, EnquiryStatus } from '../types';
 
 export default function OwnerEnquiriesPage() {
@@ -225,56 +226,58 @@ export default function OwnerEnquiriesPage() {
 
           {/* Filter by Room */}
           <div>
-            <select
+            <CustomSelect
               value={selectedRoomId}
-              onChange={(e) => {
-                setSelectedRoomId(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value));
+              onChange={(val) => {
+                setSelectedRoomId(val === 'ALL' ? 'ALL' : Number(val));
                 setPage(1);
               }}
-              className="input w-full bg-white text-xs sm:text-sm font-medium"
-            >
-              <option value="ALL">All Rooms</option>
-              {rooms.map((r) => (
-                <option key={r.id} value={r.id}>
-                  Room {r.roomNumber} (Floor {r.floor})
-                </option>
-              ))}
-            </select>
+              ariaLabel="Filter by room"
+              options={[
+                { value: 'ALL', label: 'All Rooms' },
+                ...rooms.map((r) => ({
+                  value: r.id,
+                  label: `Room ${r.roomNumber} (Floor ${r.floor})`,
+                })),
+              ]}
+            />
           </div>
 
           {/* Filter by Status */}
           <div>
-            <select
+            <CustomSelect
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
+              onChange={(val) => {
+                setStatusFilter(String(val));
                 setPage(1);
               }}
-              className="input w-full bg-white text-xs sm:text-sm font-medium"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="NEW">NEW (Awaiting review)</option>
-              <option value="IN_DISCUSSION">IN_DISCUSSION</option>
-              <option value="AWAITING_STUDENT_ACCEPTANCE">AWAITING_STUDENT_ACCEPTANCE</option>
-              <option value="ACCEPTED">ACCEPTED (Ready to finalize)</option>
-              <option value="ADMISSION_CONFIRMED">FINALIZED (Allocated)</option>
-              <option value="REJECTED">REJECTED</option>
-              <option value="CLOSED">CLOSED</option>
-              <option value="WITHDRAWN">WITHDRAWN</option>
-            </select>
+              ariaLabel="Filter by status"
+              options={[
+                { value: 'ALL', label: 'All Statuses' },
+                { value: 'NEW', label: 'NEW (Awaiting review)' },
+                { value: 'IN_DISCUSSION', label: 'IN_DISCUSSION' },
+                { value: 'AWAITING_STUDENT_ACCEPTANCE', label: 'AWAITING_STUDENT_ACCEPTANCE' },
+                { value: 'ACCEPTED', label: 'ACCEPTED (Ready to finalize)' },
+                { value: 'ADMISSION_CONFIRMED', label: 'FINALIZED (Allocated)' },
+                { value: 'REJECTED', label: 'REJECTED' },
+                { value: 'CLOSED', label: 'CLOSED' },
+                { value: 'WITHDRAWN', label: 'WITHDRAWN' },
+              ]}
+            />
           </div>
 
           {/* Sort By */}
           <div>
-            <select
+            <CustomSelect
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="input w-full bg-white text-xs sm:text-sm font-medium"
-            >
-              <option value="UPDATED">Sort: Recently Active</option>
-              <option value="CREATED">Sort: Submission Date</option>
-              <option value="MOVE_IN">Sort: Preferred Move-in</option>
-            </select>
+              onChange={(val) => setSortBy(val as any)}
+              ariaLabel="Sort enquiries"
+              options={[
+                { value: 'UPDATED', label: 'Sort: Recently Active' },
+                { value: 'CREATED', label: 'Sort: Submission Date' },
+                { value: 'MOVE_IN', label: 'Sort: Preferred Move-in' },
+              ]}
+            />
           </div>
         </div>
       </div>

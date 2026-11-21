@@ -12,8 +12,15 @@ import {
   Mail,
   LogOut,
   AlertTriangle,
+  FileText,
+  Camera,
+  ExternalLink,
+  ShieldCheck,
+  Eye,
+  X,
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import CustomSelect from '../components/CustomSelect';
 
 interface RoomAllocation {
   id: number;
@@ -34,6 +41,10 @@ interface RoomAllocation {
   currency: string;
   depositPaid: boolean;
   notes?: string | null;
+  passportPhotoUrl?: string | null;
+  aadharCardUrl?: string | null;
+  aadharNumber?: string | null;
+  documentsSubmittedAt?: string | null;
   createdAt?: string;
 }
 
@@ -51,6 +62,9 @@ export default function OwnerOccupantsPage() {
   // Checkout modal
   const [checkingOutAllocation, setCheckingOutAllocation] = useState<RoomAllocation | null>(null);
   const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
+
+  // Document inspection modal
+  const [inspectingAllocation, setInspectingAllocation] = useState<RoomAllocation | null>(null);
 
   // Copied phone indicator
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -206,25 +220,31 @@ export default function OwnerOccupantsPage() {
           />
         </div>
 
-        <select
-          className="input max-w-xs bg-white"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as any)}
-        >
-          <option value="ALL">All occupancy statuses</option>
-          <option value="ACTIVE">Active residents only</option>
-          <option value="CHECKED_OUT">Checked out only</option>
-        </select>
+        <div className="w-full sm:w-60">
+          <CustomSelect
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val as any)}
+            ariaLabel="Filter by occupancy status"
+            options={[
+              { value: 'ALL', label: 'All occupancy statuses' },
+              { value: 'ACTIVE', label: 'Active residents only' },
+              { value: 'CHECKED_OUT', label: 'Checked out only' },
+            ]}
+          />
+        </div>
 
-        <select
-          className="input max-w-xs bg-white"
-          value={depositFilter}
-          onChange={(e) => setDepositFilter(e.target.value as any)}
-        >
-          <option value="ALL">All deposit statuses</option>
-          <option value="PAID">Deposit paid</option>
-          <option value="PENDING">Deposit pending</option>
-        </select>
+        <div className="w-full sm:w-56">
+          <CustomSelect
+            value={depositFilter}
+            onChange={(val) => setDepositFilter(val as any)}
+            ariaLabel="Filter by deposit status"
+            options={[
+              { value: 'ALL', label: 'All deposit statuses' },
+              { value: 'PAID', label: 'Deposit paid' },
+              { value: 'PENDING', label: 'Deposit pending' },
+            ]}
+          />
+        </div>
 
         {(query || statusFilter !== 'ALL' || depositFilter !== 'ALL') && (
           <button
@@ -277,6 +297,7 @@ export default function OwnerOccupantsPage() {
                 <tr>
                   <th scope="col" className="px-6 py-4">Occupant Name</th>
                   <th scope="col" className="px-6 py-4">Room & Slot</th>
+                  <th scope="col" className="px-6 py-4">ID Documents</th>
                   <th scope="col" className="px-6 py-4">Mobile & Contact</th>
                   <th scope="col" className="px-6 py-4">Tenancy Period</th>
                   <th scope="col" className="px-6 py-4">Rent & Deposit</th>
@@ -296,9 +317,19 @@ export default function OwnerOccupantsPage() {
                       {/* Occupant Details */}
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary-100 font-bold text-primary-700 text-sm">
-                            {initials}
-                          </div>
+                          {item.passportPhotoUrl ? (
+                            <img
+                              src={item.passportPhotoUrl}
+                              alt={item.occupantName}
+                              className="h-10 w-10 shrink-0 rounded-full object-cover border-2 border-primary-200 shadow-xs cursor-pointer hover:opacity-90"
+                              onClick={() => setInspectingAllocation(item)}
+                              title="Click to view full ID documents"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary-100 font-bold text-primary-700 text-sm">
+                              {initials}
+                            </div>
+                          )}
                           <div>
                             <div className="font-semibold text-slate-900">{item.occupantName}</div>
                             {item.notes && (
@@ -320,6 +351,35 @@ export default function OwnerOccupantsPage() {
                             {item.allocationType === 'WHOLE_ROOM' ? 'Whole Room' : `Bed #${item.bedNumber}`}
                           </span>
                         </div>
+                      </td>
+
+                      {/* ID Documents */}
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {item.passportPhotoUrl || item.aadharCardUrl ? (
+                          <div className="space-y-1">
+                            <button
+                              type="button"
+                              onClick={() => setInspectingAllocation(item)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-800 hover:bg-primary-100 transition shadow-xs"
+                            >
+                              <ShieldCheck size={13} className="text-emerald-600 shrink-0" />
+                              <span>View Verified ID</span>
+                            </button>
+                            {item.aadharNumber ? (
+                              <div className="font-mono text-[11px] text-slate-600">
+                                UID: {item.aadharNumber}
+                              </div>
+                            ) : item.aadharCardUrl ? (
+                              <div className="text-[11px] text-slate-500">
+                                Aadhaar on file
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-500 italic">
+                            Pending ID
+                          </span>
+                        )}
                       </td>
 
                       {/* Mobile & Email */}
@@ -475,6 +535,135 @@ export default function OwnerOccupantsPage() {
                 className="btn-primary bg-red-600 hover:bg-red-700 px-4 py-2 text-sm"
               >
                 {checkoutSubmitting ? 'Checking out...' : 'Confirm Checkout'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Document Inspection Modal */}
+      {inspectingAllocation && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl my-8">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700">Tenant Verification Records</span>
+                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <ShieldCheck size={20} className="text-emerald-600" />
+                  {inspectingAllocation.occupantName}&rsquo;s ID Documents
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectingAllocation(null)}
+                className="text-slate-400 hover:text-slate-600 rounded-lg p-1 hover:bg-slate-100 transition"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Resident Summary Strip */}
+            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-secondary-200 bg-secondary-50/60 p-3.5 text-xs">
+              <div>
+                <span className="text-slate-500 block">Allocated Room</span>
+                <span className="font-bold text-slate-900 block mt-0.5">
+                  Room {inspectingAllocation.roomNumber} ({inspectingAllocation.allocationType === 'WHOLE_ROOM' ? 'Whole Room' : `Bed #${inspectingAllocation.bedNumber}`})
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Mobile Number</span>
+                <span className="font-bold text-slate-900 block mt-0.5">{inspectingAllocation.occupantPhone}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Aadhaar Card UID</span>
+                <span className="font-mono font-bold text-slate-900 block mt-0.5">
+                  {inspectingAllocation.aadharNumber || 'Not specified'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Check-in Date</span>
+                <span className="font-bold text-slate-900 block mt-0.5">
+                  {new Date(inspectingAllocation.checkInDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </span>
+              </div>
+            </div>
+
+            {/* Verification Documents View */}
+            <div className="mt-5 grid gap-5 sm:grid-cols-2">
+              {/* Passport Photo */}
+              <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/50 flex flex-col items-center text-center">
+                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <Camera size={14} className="text-primary-700" />
+                  Passport Size Photograph
+                </span>
+                {inspectingAllocation.passportPhotoUrl ? (
+                  <div className="w-full flex flex-col items-center">
+                    <img
+                      src={inspectingAllocation.passportPhotoUrl}
+                      alt={`${inspectingAllocation.occupantName} passport`}
+                      className="h-44 w-44 rounded-xl object-cover border-2 border-primary-200 shadow-sm"
+                    />
+                    <a
+                      href={inspectingAllocation.passportPhotoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-secondary mt-3 inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold"
+                    >
+                      <Eye size={12} /> View Full Photo <ExternalLink size={11} />
+                    </a>
+                  </div>
+                ) : (
+                  <div className="flex h-44 w-full items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">
+                    No passport photo on file
+                  </div>
+                )}
+              </div>
+
+              {/* Aadhaar Card Document */}
+              <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/50 flex flex-col items-center text-center">
+                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <FileText size={14} className="text-primary-700" />
+                  Aadhaar Card Document
+                </span>
+                {inspectingAllocation.aadharCardUrl ? (
+                  <div className="w-full flex flex-col items-center justify-between h-full">
+                    {inspectingAllocation.aadharCardUrl.toLowerCase().endsWith('.pdf') ? (
+                      <div className="flex h-44 w-full flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4">
+                        <FileText size={38} className="text-primary-700" />
+                        <span className="mt-2 text-xs font-semibold text-slate-700">Aadhaar Card (PDF Document)</span>
+                        <span className="text-[11px] text-slate-400 mt-0.5">Click below to view or print</span>
+                      </div>
+                    ) : (
+                      <img
+                        src={inspectingAllocation.aadharCardUrl}
+                        alt="Aadhaar Card"
+                        className="h-44 w-full rounded-xl object-contain border border-slate-200 bg-white shadow-xs"
+                      />
+                    )}
+                    <a
+                      href={inspectingAllocation.aadharCardUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-primary mt-3 inline-flex items-center gap-1 px-4 py-1.5 text-xs font-bold shadow-xs"
+                    >
+                      <FileText size={13} /> Open Aadhaar Card <ExternalLink size={11} />
+                    </a>
+                  </div>
+                ) : (
+                  <div className="flex h-44 w-full items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">
+                    No Aadhaar document on file
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setInspectingAllocation(null)}
+                className="btn-secondary px-5 py-2 text-xs font-semibold"
+              >
+                Close Record
               </button>
             </div>
           </div>

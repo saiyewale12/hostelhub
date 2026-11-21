@@ -39,11 +39,49 @@ export default function NotificationBell({ light = false }: { light?: boolean })
 
   useEffect(() => {
     if (!isAuthenticated) return;
+
+    // Initial unread count fetch on mount
     void fetchUnread();
-    const interval = setInterval(() => {
-      void fetchUnread();
-    }, 20_000);
-    return () => clearInterval(interval);
+
+    // Extract auth token for EventSource authentication
+    let token = '';
+    const stored = localStorage.getItem('auth');
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored) as { token?: string };
+        token = parsed.token || '';
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!token) return;
+
+    // Connect to real-time Server-Sent Events (SSE) stream
+    const streamUrl = `/api/notifications/stream?token=${encodeURIComponent(token)}`;
+    const eventSource = new EventSource(streamUrl);
+
+    eventSource.addEventListener('connected', () => {
+      // Stream handshake successfully established
+    });
+
+    eventSource.addEventListener('notification', (event) => {
+      try {
+        const newNotif = JSON.parse(event.data) as NotificationItem;
+        setNotifications((prev) => [newNotif, ...prev]);
+        setUnreadCount((prev) => prev + 1);
+      } catch (err) {
+        console.error('Error parsing real-time notification', err);
+      }
+    });
+
+    eventSource.onerror = () => {
+      // Browser EventSource automatically reconnects on network drop
+    };
+
+    return () => {
+      eventSource.close();
+    };
   }, [isAuthenticated]);
 
   const handleToggle = () => {
