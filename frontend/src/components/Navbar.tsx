@@ -22,9 +22,24 @@ export default function Navbar() {
     ? '/signup?role=owner'
     : user?.role === 'OWNER' || user?.role === 'ROOM_OWNER'
     ? '/owner'
+    : user?.role === 'PENDING_OWNER'
+    ? '/owner/onboarding'
+    : user?.role === 'WARDEN'
+    ? '/warden'
     : user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'
     ? '/superadmin'
     : '/student/onboarding';
+
+  const ownerOnboardLabel =
+    user?.role === 'OWNER' || user?.role === 'ROOM_OWNER'
+      ? 'Owner Portal'
+      : user?.role === 'PENDING_OWNER'
+        ? 'Owner Onboarding'
+        : user?.role === 'WARDEN'
+          ? 'Warden Portal'
+          : user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'
+            ? 'Admin Portal'
+            : 'List Your Hostel';
 
   const isStudentOrUser = user?.role === 'STUDENT' || user?.role === 'USER';
 
@@ -68,9 +83,9 @@ export default function Navbar() {
                   to={ownerOnboardLink}
                   className="hidden rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 sm:inline-flex"
                 >
-                  {user.role === 'OWNER' || user.role === 'ROOM_OWNER' ? 'Owner Portal' : 'List Your Hostel'}
+                  {ownerOnboardLabel}
                 </Link>
-                <span className="hidden text-sm text-slate-700 sm:block">{user.name}<span className="ml-1.5 rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">{user.role}</span></span>
+                <span className="hidden text-sm text-slate-700 sm:block">{user.name}<span className="ml-1.5 rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">{user.role.replace(/_/g, ' ')}</span></span>
                 <button onClick={logout} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-primary-700 transition hover:bg-secondary-50 sm:px-4">Sign out</button>
               </>
             ) : (
@@ -93,7 +108,7 @@ export default function Navbar() {
               {isAuthenticated ? (
                 <>
                   <Link to={ownerOnboardLink} onClick={() => setMobileOpen(false)} className="rounded-lg bg-primary-600 px-3 py-2 text-center text-sm font-semibold text-white">
-                    {user?.role === 'OWNER' || user?.role === 'ROOM_OWNER' ? 'Owner Portal' : 'List Your Hostel'}
+                    {ownerOnboardLabel}
                   </Link>
                   <button onClick={() => { setMobileOpen(false); logout(); }} className="rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-semibold text-primary-700">Sign out</button>
                 </>

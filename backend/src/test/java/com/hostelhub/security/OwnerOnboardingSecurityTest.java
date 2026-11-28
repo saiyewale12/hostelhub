@@ -42,10 +42,12 @@ class OwnerOnboardingSecurityTest {
     private JwtService jwtService;
 
     private User regularUser;
+    private User pendingOwner;
     private User adminUser;
     private User approvedOwner;
 
     private String userToken;
+    private String pendingOwnerToken;
     private String adminToken;
     private String ownerToken;
 
@@ -57,6 +59,10 @@ class OwnerOnboardingSecurityTest {
         regularUser = new User("Regular User", "user@example.com", "$2a$10$hashed", "1234567890", "USER");
         regularUser.setId(1L);
         userToken = jwtService.generateToken(regularUser);
+
+        pendingOwner = new User("Pending Owner", "pending@example.com", "$2a$10$hashed", "1234567891", "PENDING_OWNER");
+        pendingOwner.setId(4L);
+        pendingOwnerToken = jwtService.generateToken(pendingOwner);
 
         adminUser = new User("Admin", "admin@example.com", "$2a$10$hashed", "9876543210", "ADMIN");
         adminUser.setId(2L);
@@ -105,6 +111,28 @@ class OwnerOnboardingSecurityTest {
 
         mockMvc.perform(get("/api/owner/applications")
                 .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void testPendingOwnerCannotManageRooms_Forbidden403() throws Exception {
+        when(userRepository.findByEmail("pending@example.com")).thenReturn(Optional.of(pendingOwner));
+
+        String roomJson = "{\"roomNumber\":\"101\",\"floor\":1,\"capacity\":2,\"occupiedBeds\":0,\"status\":\"AVAILABLE\"}";
+
+        mockMvc.perform(post("/api/rooms")
+                .header("Authorization", "Bearer " + pendingOwnerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(roomJson))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void testPendingOwnerCanAccessOwnApplicationsEndpoint_Ok200() throws Exception {
+        when(userRepository.findByEmail("pending@example.com")).thenReturn(Optional.of(pendingOwner));
+
+        mockMvc.perform(get("/api/owner/applications")
+                .header("Authorization", "Bearer " + pendingOwnerToken))
                 .andExpect(status().isOk());
     }
 }

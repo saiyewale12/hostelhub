@@ -76,19 +76,25 @@ export default function AvailableRoomsPage() {
     }
   });
 
-  const loadRooms = async () => {
-    setLoading(true);
-    setError('');
+  const loadRooms = async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const { data } = await apiClient.get<RoomListing[]>('/api/discovery/rooms');
       // Strictly filter to ONLY AVAILABLE ROOMS (vacancies > 0)
       const availableOnly = (data || []).filter((r) => r.availableBeds > 0);
       setRooms(availableOnly);
     } catch {
-      setRooms([]);
-      setError('We could not load available rooms right now. Check your connection and try again.');
+      if (!silent) {
+        setRooms([]);
+        setError('We could not load available rooms right now. Check your connection and try again.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
@@ -100,6 +106,17 @@ export default function AvailableRoomsPage() {
       'Discover verified live student room vacancies across approved hostels. Zero brokerage, instant admission enquiries.'
     );
     void loadRooms();
+    const refreshSilently = () => {
+      if (document.visibilityState === 'visible') {
+        void loadRooms(true);
+      }
+    };
+    window.addEventListener('focus', refreshSilently);
+    document.addEventListener('visibilitychange', refreshSilently);
+    return () => {
+      window.removeEventListener('focus', refreshSilently);
+      document.removeEventListener('visibilitychange', refreshSilently);
+    };
   }, []);
 
   useEffect(() => {

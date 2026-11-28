@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ImagePlus, ArrowLeft } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { ownerApplicationService } from '../services/ownerApplicationService';
 import type { OwnerApplication, OwnerApplicationPayload } from '../types';
 
@@ -22,6 +23,8 @@ const payloadFrom = (application: OwnerApplication): OwnerApplicationPayload => 
 });
 
 export default function OwnerOnboardingPage() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [applications, setApplications] = useState<OwnerApplication[]>([]);
   const [selected, setSelected] = useState<OwnerApplication | null>(null);
   const [form, setForm] = useState<OwnerApplicationPayload>(EMPTY);
@@ -34,6 +37,7 @@ export default function OwnerOnboardingPage() {
   const [notice, setNotice] = useState('');
 
   const canEdit = Boolean(selected && EDITABLE.has(selected.status));
+  const canManagePhotos = Boolean(selected && (EDITABLE.has(selected.status) || selected.status === 'SUBMITTED'));
   const canStartAnother = !applications.some((app) => !['APPROVED', 'REJECTED'].includes(app.status));
 
   const refresh = useCallback(async (selectId?: number) => {
@@ -185,11 +189,11 @@ export default function OwnerOnboardingPage() {
     if (step === 1) return <div className="grid gap-5 sm:grid-cols-2">{setField('legalName', 'Legal name / entity name')}{setField('panNumber', 'PAN', 'text', true, 'PAN is sensitive business information; enter only for a real application.')}{setField('businessRegistrationNumber', 'Business registration number', 'text', false)}{setField('gstNumber', 'GSTIN (if registered)', 'text', false)}</div>;
     if (step === 2) return <div className="grid gap-5 sm:grid-cols-2">{setField('propertyName', 'Property / hostel name')}{setField('addressLine', 'Street address')}{setField('locality', 'Locality / area', 'text', false)}{setField('city', 'City')}{setField('state', 'State')}{setField('pinCode', 'PIN code', 'text', true, 'Six digits')}</div>;
     if (step === 3) return <div><p className="mb-4 text-sm leading-6 text-slate-600">Upload room photographs for the application review. Images are private to you and the super-admin reviewer until a public listing image API is introduced.</p>
-      {canEdit && <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-sand-50 p-6 text-center hover:border-primary-600"><ImagePlus size={28} className="text-primary-600 mb-1.5" /><span className="font-semibold text-primary-700">Choose room photos</span><span className="mt-1 text-xs text-slate-600">JPEG, PNG or WebP · max 10 MB each · up to 12 photos</span><input className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { void uploadPhotos(event.target.files); event.currentTarget.value = ''; }} /></label>}
-      {selected.photos.length === 0 ? <p className="mt-5 rounded-lg border border-amber-300 bg-white p-4 text-sm text-amber-950">At least one room photo is required before submission.</p> : <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">{selected.photos.map((photo) => <figure key={photo.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white"><img src={photoUrls[photo.id]} alt={photo.originalName} className="aspect-[4/3] w-full object-cover" loading="lazy"/><figcaption className="flex items-center justify-between gap-2 p-2 text-xs"><span className="truncate">{photo.originalName}</span>{canEdit && <button className="font-semibold text-red-700" type="button" disabled={busy} onClick={() => void removePhoto(photo.id)}>Remove</button>}</figcaption></figure>)}</div>}
+      {canManagePhotos && <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-sand-50 p-6 text-center hover:border-primary-600"><ImagePlus size={28} className="text-primary-600 mb-1.5" /><span className="font-semibold text-primary-700">Choose room photos</span><span className="mt-1 text-xs text-slate-600">JPEG, PNG or WebP · max 10 MB each · up to 12 photos</span><input className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { void uploadPhotos(event.target.files); event.currentTarget.value = ''; }} /></label>}
+      {selected.photos.length === 0 ? <p className="mt-5 rounded-lg border border-amber-300 bg-white p-4 text-sm text-amber-950">At least one room photo is recommended for faster verification.</p> : <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">{selected.photos.map((photo) => <figure key={photo.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white"><img src={photoUrls[photo.id]} alt={photo.originalName} className="aspect-[4/3] w-full object-cover" loading="lazy"/><figcaption className="flex items-center justify-between gap-2 p-2 text-xs"><span className="truncate">{photo.originalName}</span>{canManagePhotos && <button className="font-semibold text-red-700" type="button" disabled={busy} onClick={() => void removePhoto(photo.id)}>Remove</button>}</figcaption></figure>)}</div>}
     </div>;
     return <div className="space-y-5"><div className="rounded-xl bg-sand-50 p-5 text-sm leading-7"><h3 className="font-bold text-slate-900">Check your application</h3><p><strong>Applicant:</strong> {form.personalName} · {form.personalEmail} · {form.personalPhone}</p><p><strong>Legal entity:</strong> {form.legalName} · PAN {form.panNumber}</p><p><strong>Property:</strong> {form.propertyName}</p><p><strong>Address:</strong> {[form.addressLine, form.locality, form.city, form.state, form.pinCode].filter(Boolean).join(', ')}</p><p><strong>Room photos:</strong> {selected.photos.length}</p></div><p className="text-sm text-slate-600">Submitting sends this application to the super-admin queue. They may approve, request changes with a message, or reject it. Rejected applications can receive one owner reply for further review.</p></div>;
-  }, [selected, step, form, canEdit, busy, photoUrls]);
+  }, [selected, step, form, canEdit, canManagePhotos, busy, photoUrls]);
 
   if (loading) return <div className="mx-auto max-w-5xl p-8 text-center text-slate-600">Loading owner applications…</div>;
 
@@ -200,9 +204,33 @@ export default function OwnerOnboardingPage() {
     {applications.length > 1 && <div className="mt-6 flex flex-wrap gap-2" aria-label="Your applications">{applications.map((application) => <button key={application.id} type="button" onClick={() => { setSelected(application); setForm(payloadFrom(application)); setStep(0); }} className={`rounded-full border px-4 py-2 text-sm font-semibold ${selected?.id === application.id ? 'border-primary-700 bg-primary-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>Application #{application.id} · {STATUS_LABEL[application.status]}</button>)}</div>}
     {!selected ? <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><h2 className="text-xl font-bold text-slate-900">No property applications yet</h2><p className="mt-2 text-slate-600">Start the five-step form to submit a property for review.</p></div> : <>
       <div className="mt-7 flex flex-wrap items-center justify-between gap-3"><div><span className="text-sm text-slate-600">Application #{selected.id}</span><h2 className="text-xl font-bold text-slate-900">{selected.propertyName || 'New property application'}</h2></div><span className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm font-semibold text-slate-800">{STATUS_LABEL[selected.status]}</span></div>
+      {selected.status === 'SUBMITTED' && (
+        <div role="status" className="mt-4 rounded-xl border border-primary-200 bg-primary-50/70 p-4">
+          <h3 className="font-bold text-primary-900">Submitted for Admin Verification</h3>
+          <p className="mt-1 text-sm text-slate-700">Your onboarding application is now visible on the Super Admin verification page. Once approved, sign in again to access all Owner Portal features (Rooms, Enquiries, Occupants, and Wardens).</p>
+        </div>
+      )}
+      {selected.status === 'APPROVED' && user?.role === 'PENDING_OWNER' && (
+        <div role="status" className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-bold text-emerald-950">Property approved! Your Owner Portal is ready</h3>
+            <p className="mt-1 text-sm text-emerald-800">Sign out and sign back in to refresh your session and access Rooms, Enquiries, Occupants, and Wardens.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              navigate('/login', { replace: true });
+            }}
+            className="btn-primary px-4 py-2 text-xs font-bold shrink-0"
+          >
+            Refresh Session (Sign in)
+          </button>
+        </div>
+      )}
       {selected.status === 'CHANGES_REQUESTED' && <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-white p-4"><h3 className="font-bold text-amber-950">Changes requested by the super-admin</h3>{selected.history.filter((item) => item.action === 'REQUEST_CHANGES').slice(-1).map((item) => <p key={item.id} className="mt-2 text-sm text-slate-700">{item.message}</p>)}<p className="mt-2 text-sm text-slate-600">Update the relevant steps and submit again.</p></div>}
       {selected.status === 'REJECTED' && <form onSubmit={sendReply} className="mt-4 rounded-xl border border-red-200 bg-white p-4"><h3 className="font-bold text-red-900">Application rejected — reply to continue the review</h3>{selected.history.filter((item) => item.action === 'REJECT').slice(-1).map((item) => <p key={item.id} className="mt-2 text-sm text-slate-700">{item.message}</p>)}<label className="label mt-4" htmlFor="owner-reply">Your reply</label><textarea id="owner-reply" className="input min-h-24" required maxLength={2000} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Explain the clarification or correction for the review team."/><button className="btn-primary mt-3 px-4 py-2" disabled={busy}>{busy ? 'Sending…' : 'Send reply to Super Admin'}</button></form>}
-      <ol className="mt-6 grid grid-cols-5 gap-2" aria-label="Application steps">{STEP_TITLES.map((title, index) => <li key={title}><button type="button" disabled={!canEdit && selected.status !== 'APPROVED'} onClick={() => setStep(index)} className={`h-full w-full rounded-lg border p-2 text-left text-xs sm:p-3 sm:text-sm ${step === index ? 'border-primary-700 bg-primary-700 text-white' : 'border-slate-200 bg-white text-slate-700'}`}><span className="block text-[10px] font-bold uppercase sm:text-xs">Step {index + 1}</span><span className="mt-1 block leading-tight">{title}</span></button></li>)}</ol>
+      <ol className="mt-6 grid grid-cols-5 gap-2" aria-label="Application steps">{STEP_TITLES.map((title, index) => <li key={title}><button type="button" disabled={!canEdit && selected.status !== 'APPROVED' && selected.status !== 'SUBMITTED'} onClick={() => setStep(index)} className={`h-full w-full rounded-lg border p-2 text-left text-xs sm:p-3 sm:text-sm ${step === index ? 'border-primary-700 bg-primary-700 text-white' : 'border-slate-200 bg-white text-slate-700'}`}><span className="block text-[10px] font-bold uppercase sm:text-xs">Step {index + 1}</span><span className="mt-1 block leading-tight">{title}</span></button></li>)}</ol>
       <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="step-title"><h2 id="step-title" className="mb-5 text-xl font-bold text-slate-900">{STEP_TITLES[step]}</h2>{stepContent}
         {canEdit && <div className="mt-7 flex flex-wrap justify-between gap-3 border-t border-slate-200 pt-5">{step > 0 ? <button className="btn-secondary px-5 py-2.5" type="button" onClick={previousStep} disabled={busy}>Back</button> : <span/>}{step < STEP_TITLES.length - 1 ? <button className="btn-primary px-5 py-2.5" type="button" onClick={() => void nextStep()} disabled={busy}>{busy ? 'Saving…' : 'Save and continue'}</button> : <button className="btn-primary px-5 py-2.5" type="button" onClick={() => void submit()} disabled={busy || selected.photos.length === 0}>{busy ? 'Submitting…' : selected.status === 'CHANGES_REQUESTED' ? 'Resubmit for review' : 'Submit application'}</button>}</div>}
       </section>

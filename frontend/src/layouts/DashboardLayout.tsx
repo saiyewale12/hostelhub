@@ -90,7 +90,7 @@ export default function DashboardLayout({ adminPortal = false }: { adminPortal?:
   const roleBasePath =
     user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'
       ? '/superadmin'
-      : user?.role === 'OWNER' || user?.role === 'ROOM_OWNER'
+      : user?.role === 'OWNER' || user?.role === 'ROOM_OWNER' || user?.role === 'PENDING_OWNER'
         ? '/owner'
         : user?.role === 'WARDEN'
           ? '/warden'
@@ -99,8 +99,9 @@ export default function DashboardLayout({ adminPortal = false }: { adminPortal?:
   const panelAccess: Record<string, string[]> = {
     SUPER_ADMIN: ['/dashboard', '/users', '/hostels', '/rooms', '/banners', '/owner-applications', '/reviews'],
     ADMIN: ['/dashboard', '/users', '/hostels', '/rooms', '/banners', '/owner-applications', '/reviews'],
-    OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens'],
-    ROOM_OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens'],
+    OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens', '/onboarding'],
+    ROOM_OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens', '/onboarding'],
+    PENDING_OWNER: ['/dashboard', '/onboarding'],
     WARDEN: ['/dashboard', '/enquiries', '/rooms', '/occupants'],
     STUDENT: ['/dashboard', '/enquiries', '/admissions'],
     USER: ['/dashboard', '/enquiries', '/admissions'],
@@ -187,7 +188,7 @@ export default function DashboardLayout({ adminPortal = false }: { adminPortal?:
                 <p className="text-sm font-semibold text-white truncate">{user.name}</p>
                 <p className="text-xs text-white/75 truncate mb-1">{user.email}</p>
                 <span className={`inline-block px-2 py-0.5 text-[10px] font-semibold border rounded-full ${getRoleBadgeColor(user.role)}`}>
-                  {user.role}
+                  {user.role.replace(/_/g, ' ')}
                 </span>
               </div>
             </div>

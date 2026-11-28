@@ -106,8 +106,7 @@ public class DiscoveryController {
         Hostel hostel = hostelService.getHostelById(id);
         if (!isPubliclyAvailable(hostel)) return ResponseEntity.notFound().build();
         List<RoomListing> rooms = roomRepository.findByHostelId(id).stream()
-                .filter(room -> room.getApprovalStatus() == RoomApprovalStatus.APPROVED)
-                .filter(room -> room.getPublicationStatus() == RoomPublicationStatus.PUBLISHED)
+                .filter(this::isRoomAdvertisable)
                 .map(this::toRoomListing)
                 .toList();
         return ResponseEntity.ok(rooms);
@@ -116,11 +115,7 @@ public class DiscoveryController {
     @GetMapping("/rooms")
     public ResponseEntity<List<RoomListing>> getAvailableRooms() {
         List<RoomListing> rooms = roomRepository.findAll().stream()
-                .filter(room -> room.getStatus() != RoomStatus.FULL && room.getStatus() != RoomStatus.MAINTENANCE)
-                .filter(room -> room.getAvailableVacancies() > 0)
-                .filter(room -> room.getApprovalStatus() == RoomApprovalStatus.APPROVED)
-                .filter(room -> room.getPublicationStatus() == RoomPublicationStatus.PUBLISHED)
-                .filter(room -> isPubliclyAvailable(room.getHostel()))
+                .filter(this::isRoomAdvertisable)
                 .map(this::toRoomListing)
                 .toList();
         return ResponseEntity.ok(rooms);
@@ -129,12 +124,19 @@ public class DiscoveryController {
     @GetMapping("/rooms/{id}")
     public ResponseEntity<RoomListing> getRoom(@PathVariable Long id) {
         return roomRepository.findById(id)
-                .filter(room -> room.getApprovalStatus() == RoomApprovalStatus.APPROVED)
-                .filter(room -> room.getPublicationStatus() == RoomPublicationStatus.PUBLISHED)
-                .filter(room -> isPubliclyAvailable(room.getHostel()))
+                .filter(this::isRoomAdvertisable)
                 .map(this::toRoomListing)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    private boolean isRoomAdvertisable(Room room) {
+        return room.getStatus() != RoomStatus.FULL
+                && room.getStatus() != RoomStatus.MAINTENANCE
+                && room.getAvailableVacancies() > 0
+                && room.getApprovalStatus() == RoomApprovalStatus.APPROVED
+                && room.getPublicationStatus() == RoomPublicationStatus.PUBLISHED
+                && isPubliclyAvailable(room.getHostel());
     }
 
     private boolean isPubliclyAvailable(Hostel hostel) {

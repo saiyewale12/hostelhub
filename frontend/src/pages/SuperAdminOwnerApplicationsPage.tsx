@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ownerApplicationService } from '../services/ownerApplicationService';
 import type { OwnerApplication, OwnerApplicationStatus } from '../types';
 
-const FILTERS: Array<OwnerApplicationStatus | 'ALL'> = ['ALL', 'SUBMITTED', 'OWNER_REPLIED', 'CHANGES_REQUESTED', 'APPROVED', 'REJECTED', 'SUSPENDED'];
-const LABELS: Record<string, string> = { ALL: 'All', SUBMITTED: 'New submissions', OWNER_REPLIED: 'Owner replies', CHANGES_REQUESTED: 'Changes requested', APPROVED: 'Approved', REJECTED: 'Rejected', SUSPENDED: 'Suspended' };
+const FILTERS: Array<OwnerApplicationStatus | 'ALL'> = ['ALL', 'SUBMITTED', 'OWNER_REPLIED', 'CHANGES_REQUESTED', 'DRAFT', 'APPROVED', 'REJECTED', 'SUSPENDED'];
+const LABELS: Record<string, string> = { ALL: 'All', SUBMITTED: 'New submissions', OWNER_REPLIED: 'Owner replies', CHANGES_REQUESTED: 'Changes requested', DRAFT: 'Drafts', APPROVED: 'Approved', REJECTED: 'Rejected', SUSPENDED: 'Suspended' };
 
 export default function SuperAdminOwnerApplicationsPage() {
   const [items, setItems] = useState<OwnerApplication[]>([]);
@@ -57,7 +57,7 @@ export default function SuperAdminOwnerApplicationsPage() {
   };
 
   const displayAddress = selected ? [selected.addressLine, selected.locality, selected.city, selected.state, selected.pinCode].filter(Boolean).join(', ') : '';
-  const canReview = selected && ['SUBMITTED', 'PENDING', 'OWNER_REPLIED'].includes(selected.status);
+  const canReview = selected && ['SUBMITTED', 'PENDING', 'OWNER_REPLIED', 'DRAFT'].includes(selected.status);
 
   return <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-wider text-primary-700">Super-admin workspace</p><h1 className="mt-1 text-3xl font-bold text-slate-900">Owner onboarding requests</h1><p className="mt-2 text-slate-600">Review owner identity, legal details, property address, room photos, and response history.</p></div><button type="button" className="btn-secondary px-4 py-2" disabled={loading} onClick={() => void load()}>{loading ? 'Loading…' : 'Refresh queue'}</button></header>

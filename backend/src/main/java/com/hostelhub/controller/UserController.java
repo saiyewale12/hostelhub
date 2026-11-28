@@ -35,7 +35,15 @@ public class UserController {
         userService.validateHostelExists(requestDTO.getHostelId());
         User user = mapToEntity(requestDTO);
         // Public registration must never grant privileged roles or permit tenant assignment.
-        if (requestDTO.getRole() != null && "USER".equalsIgnoreCase(requestDTO.getRole())) { user.setRole("USER"); } else { user.setRole("STUDENT"); }
+        // Owner signups start as PENDING_OWNER until Super Admin approves their onboarding application.
+        String requestedRole = requestDTO.getRole();
+        if ("PENDING_OWNER".equalsIgnoreCase(requestedRole) || "OWNER".equalsIgnoreCase(requestedRole)) {
+            user.setRole("PENDING_OWNER");
+        } else if ("USER".equalsIgnoreCase(requestedRole)) {
+            user.setRole("USER");
+        } else {
+            user.setRole("STUDENT");
+        }
         User createdUser = userService.createUser(user, null);
         return new ResponseEntity<>(mapToResponseDTO(createdUser), HttpStatus.CREATED);
     }

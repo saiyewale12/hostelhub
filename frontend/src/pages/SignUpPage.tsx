@@ -158,23 +158,23 @@ export default function SignUpPage() {
 
     setLoading(true);
     try {
-      // 1. Register user
+      // 1. Register user as a pending owner applicant
       await authService.signUp({
         name: name.trim(),
         email: email.trim(),
         password,
         phone: phone.trim(),
-        role: 'STUDENT', // starts as student identity until verified
+        role: 'PENDING_OWNER',
       });
 
-      // 2. Automatically sign in
+      // 2. Authenticate and persist token temporarily before GuestRoute triggers redirect
       const authUser = await authService.login({
         email: email.trim(),
         password,
       });
-      login(authUser);
+      localStorage.setItem('auth', JSON.stringify(authUser));
 
-      // 3. Create draft owner application with submitted onboarding details
+      // 3. Create, save, and submit owner application so it enters the admin verification queue immediately
       try {
         const draft = await ownerApplicationService.create();
         await ownerApplicationService.save(draft.id, {
@@ -192,14 +192,16 @@ export default function SignUpPage() {
           state: state.trim(),
           pinCode: pinCode.trim(),
         });
+        await ownerApplicationService.submit(draft.id);
       } catch (appErr) {
         console.warn('Draft auto-creation notice:', appErr);
       }
 
-      setSuccess('Owner onboarding profile submitted! Redirecting to complete your room photo verification...');
+      setSuccess('Owner onboarding submitted for admin verification! Redirecting to your onboarding status...');
       setTimeout(() => {
-        navigate('/student/onboarding');
-      }, 1600);
+        login(authUser);
+        navigate('/owner/onboarding', { replace: true });
+      }, 1200);
     } catch (err: any) {
       if (err.response?.data?.message) {
         setError(err.response.data.message);

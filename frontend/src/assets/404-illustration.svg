@@ -1,0 +1,74 @@
+<svg width="600" height="420" viewBox="0 0 600 420" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="doorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8C0926" />
+      <stop offset="100%" stop-color="#5E0016" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EEDCBF" />
+      <stop offset="100%" stop-color="#D9C9AA" />
+    </linearGradient>
+    <linearGradient id="cloudGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#F5EBD0" stop-opacity="0.4" />
+    </linearGradient>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="125%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#2D1720" flood-opacity="0.12" />
+    </filter>
+  </defs>
+
+  <!-- Background Soft Circles & Accents -->
+  <circle cx="300" cy="210" r="190" fill="#FDF8ED" />
+  <circle cx="300" cy="210" r="150" fill="#FAF2DD" />
+  <circle cx="120" cy="110" r="50" fill="url(#cloudGrad)" />
+  <circle cx="490" cy="90" r="65" fill="url(#cloudGrad)" />
+
+  <!-- Ground Plane -->
+  <ellipse cx="300" cy="370" rx="240" ry="24" fill="#E8DBC0" opacity="0.7" />
+  <ellipse cx="300" cy="370" rx="170" ry="14" fill="#DACBB0" opacity="0.8" />
+
+  <!-- Dormitory Door Frame (Room 404) -->
+  <g filter="url(#cardShadow)">
+    <path d="M210 360 V 160 C 210 110, 390 110, 390 160 V 360 Z" fill="#FFFFFF" stroke="#D9C9AA" stroke-width="4" />
+    <path d="M222 360 V 168 C 222 126, 378 126, 378 168 V 360 Z" fill="url(#doorGrad)" />
+    <rect x="238" y="170" width="124" height="65" rx="8" fill="#72011C" stroke="#9A1D36" stroke-width="2" />
+    <rect x="238" y="250" width="124" height="95" rx="8" fill="#72011C" stroke="#9A1D36" stroke-width="2" />
+    <!-- Door Number Plate: 404 -->
+    <rect x="268" y="186" width="64" height="28" rx="6" fill="#FDF8ED" stroke="#D9C9AA" stroke-width="2" />
+    <text x="300" y="205" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="900" fill="#7F011F" text-anchor="middle" letter-spacing="1">404</text>
+    <!-- Brass Door Knob -->
+    <circle cx="355" cy="265" r="7" fill="url(#goldGrad)" stroke="#B39E79" stroke-width="2" />
+    <!-- Door Sign / "Page Not Found" tag -->
+    <rect x="260" y="270" width="80" height="24" rx="4" fill="#FFFFFF" stroke="#D9C9AA" />
+    <text x="300" y="286" font-family="Inter, system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#8C1D34" text-anchor="middle">PAGE NOT FOUND</text>
+  </g>
+
+  <!-- Left Signpost (Directional Crossroads) -->
+  <g transform="translate(90, 180)">
+    <rect x="42" y="30" width="8" height="150" rx="3" fill="#6A5340" />
+    <ellipse cx="46" cy="180" rx="18" ry="6" fill="#D3C3A6" />
+    <path d="M12 40 H 84 L 96 52 L 84 64 H 12 Z" fill="#7F011F" />
+    <text x="50" y="56" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">Hostels →</text>
+    <path d="M80 75 H 8 L -4 87 L 8 99 H 80 Z" fill="#FFFFFF" stroke="#D9C9AA" stroke-width="2" />
+    <text x="40" y="91" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#2D1720" text-anchor="middle">← Rooms</text>
+    <path d="M10 110 H 86 L 96 122 L 86 134 H 10 Z" fill="#FDF2F4" stroke="#F4DCDD" stroke-width="1.5" />
+    <text x="50" y="126" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="800" fill="#7F011F" text-anchor="middle">Lost? 404</text>
+  </g>
+
+  <!-- Right Side: Student Backpack & Key -->
+  <g transform="translate(420, 260)">
+    <rect x="20" y="20" width="55" height="70" rx="16" fill="#7F011F" />
+    <rect x="28" y="45" width="39" height="36" rx="8" fill="#991B36" />
+    <path d="M35 20 V 10 C 35 6, 60 6, 60 10 V 20" stroke="#5E0016" stroke-width="4" stroke-linecap="round" fill="none" />
+    <line x1="36" y1="58" x2="59" y2="58" stroke="#F5EBD0" stroke-width="2" stroke-linecap="round" />
+    <circle cx="85" cy="78" r="8" fill="none" stroke="#D9C9AA" stroke-width="2.5" />
+    <path d="M92 78 H 112 M 105 78 V 85 M 110 78 V 83" stroke="#D9C9AA" stroke-width="2.5" stroke-linecap="round" />
+    <rect x="68" y="72" width="16" height="12" rx="3" fill="#FDF2F4" stroke="#7F011F" stroke-width="1" />
+    <text x="76" y="81" font-family="Inter, system-ui, sans-serif" font-size="7" font-weight="800" fill="#7F011F" text-anchor="middle">HH</text>
+  </g>
+
+  <!-- Big Decorative 404 Backdrop Numbers -->
+  <text x="130" y="130" font-family="Inter, system-ui, sans-serif" font-size="74" font-weight="900" fill="#7F011F" opacity="0.08" letter-spacing="-3">4</text>
+  <text x="430" y="130" font-family="Inter, system-ui, sans-serif" font-size="74" font-weight="900" fill="#7F011F" opacity="0.08" letter-spacing="-3">4</text>
+</svg>
+

@@ -39,13 +39,13 @@ function OnboardingRouteRedirect() {
   if (!isAuthenticated || !user) {
     return <Navigate to="/signup?role=owner" replace />;
   }
-  if (user.role === 'OWNER' || user.role === 'ROOM_OWNER') {
+  if (user.role === 'OWNER' || user.role === 'ROOM_OWNER' || user.role === 'PENDING_OWNER') {
     return <Navigate to="/owner/onboarding" replace />;
   }
   if (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN') {
     return <Navigate to="/superadmin/owner-applications" replace />;
   }
-  return <Navigate to="/student" replace />;
+  return <Navigate to="/student/onboarding" replace />;
 }
 
 const router = createBrowserRouter([
@@ -70,17 +70,22 @@ const router = createBrowserRouter([
   },
   {
     path: '/owner',
-    element: <RoleRoute role="OWNER" />,
+    element: <RoleRoute role="PENDING_OWNER" />,
     children: [
       {
         element: <DashboardLayout />,
         children: [
           { index: true, element: <DashboardPage /> },
-          { path: 'enquiries', element: <OwnerEnquiriesPage /> },
-          { path: 'rooms', element: <RoomsPage /> },
-          { path: 'occupants', element: <OwnerOccupantsPage /> },
-          { path: 'wardens', element: <OwnerWardensPage /> },
           { path: 'onboarding', element: <OwnerOnboardingPage /> },
+          {
+            element: <RoleRoute role="OWNER" />,
+            children: [
+              { path: 'enquiries', element: <OwnerEnquiriesPage /> },
+              { path: 'rooms', element: <RoomsPage /> },
+              { path: 'occupants', element: <OwnerOccupantsPage /> },
+              { path: 'wardens', element: <OwnerWardensPage /> },
+            ],
+          },
         ],
       },
     ],
@@ -110,6 +115,7 @@ const router = createBrowserRouter([
           { index: true, element: <DashboardPage /> },
           { path: 'enquiries', element: <StudentEnquiriesPage /> },
           { path: 'admissions', element: <StudentAdmissionsPage /> },
+          { path: 'onboarding', element: <OwnerOnboardingPage /> },
         ],
       },
     ],

@@ -4,7 +4,8 @@ import apiClient from '../services/apiClient';
 import { useAuth } from '../context/AuthContext';
 import allocationService from '../services/allocationService';
 import enquiryService from '../services/enquiryService';
-import type { Room, User, RoomAllocation, Enquiry } from '../types';
+import { ownerApplicationService } from '../services/ownerApplicationService';
+import type { Room, User, RoomAllocation, Enquiry, OwnerApplication } from '../types';
 import {
   Home,
   MessageSquare,
@@ -21,11 +22,14 @@ import {
 export default function DashboardPage() {
   const { user } = useAuth();
   const isStudent = user?.role === 'STUDENT' || user?.role === 'USER';
+  const isPendingOwner = user?.role === 'PENDING_OWNER';
+  const isVerifiedOwner = user?.role === 'OWNER' || user?.role === 'ROOM_OWNER';
 
   // Owner/Warden state
   const [roomCount, setRoomCount] = useState<number | null>(null);
   const [availableBeds, setAvailableBeds] = useState<number | null>(null);
   const [userCount, setUserCount] = useState<number | null>(null);
+  const [ownerApplications, setOwnerApplications] = useState<OwnerApplication[]>([]);
 
   // Student state
   const [studentAllocations, setStudentAllocations] = useState<RoomAllocation[]>([]);
@@ -34,9 +38,9 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const basePath = user?.role === 'OWNER' ? '/owner' : user?.role === 'WARDEN' ? '/warden' : '/student';
-  const canViewUsers = user?.role === 'OWNER';
-  const canManageRooms = user?.role === 'OWNER' || user?.role === 'WARDEN';
+  const basePath = isVerifiedOwner || isPendingOwner ? '/owner' : user?.role === 'WARDEN' ? '/warden' : '/student';
+  const canViewUsers = isVerifiedOwner;
+  const canManageRooms = isVerifiedOwner || user?.role === 'WARDEN';
 
   useEffect(() => {
     let active = true;
@@ -45,7 +49,10 @@ export default function DashboardPage() {
       setLoading(true);
       setError('');
       try {
-        if (isStudent) {
+        if (isPendingOwner) {
+          const apps = await ownerApplicationService.mine();
+          if (active) setOwnerApplications(apps);
+        } else if (isStudent) {
           const [allocRes, enqRes] = await Promise.allSettled([
             allocationService.getMyAllocations(),
             enquiryService.getMyEnquiries(),
@@ -94,7 +101,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [isStudent, canViewUsers]);
+  }, [isPendingOwner, isStudent, canViewUsers]);
 
   if (loading) {
     return (
@@ -104,6 +111,67 @@ export default function DashboardPage() {
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
         </svg>
         <p className="mt-3 text-sm text-slate-500">Loading your workspace...</p>
+      </div>
+    );
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // PENDING OWNER ONBOARDING VIEW
+  // ───────────────────────────────────────────────────────────────────────────
+  if (isPendingOwner) {
+    const latestApp = ownerApplications[0];
+    const statusText = latestApp
+      ? latestApp.status === 'DRAFT'
+        ? 'Draft — Upload room photos & submit for review'
+        : latestApp.status === 'SUBMITTED' || latestApp.status === 'PENDING' || latestApp.status === 'OWNER_REPLIED'
+          ? 'Submitted — Awaiting Super Admin verification'
+          : latestApp.status === 'CHANGES_REQUESTED'
+            ? 'Changes requested by Super Admin'
+            : latestApp.status === 'APPROVED'
+              ? 'Approved — Sign out & sign back in to unlock Owner Portal'
+              : latestApp.status.replace(/_/g, ' ')
+      : 'Not started';
+
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+        <div className="border-b border-secondary-200 pb-5">
+          <p className="text-xs font-bold uppercase tracking-wider text-primary-700">Owner Onboarding Workspace</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Welcome, {user?.name || 'Property Owner'}</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Complete your property verification to unlock room management, student enquiries, and occupancy tracking.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-secondary-200 bg-white p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-50 text-primary-700 shrink-0">
+                <Building2 size={22} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Application Status</p>
+                <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                  {latestApp?.propertyName || 'Your Hostel Property Application'}
+                </h2>
+                <p className="text-sm font-medium text-primary-700 mt-1">{statusText}</p>
+              </div>
+            </div>
+            <Link
+              to="/owner/onboarding"
+              className="btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold"
+            >
+              <span>{latestApp ? 'Open Property Onboarding' : 'Start Property Onboarding'}</span>
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+
+          <div className="rounded-xl bg-sand-50 border border-secondary-200 p-4 text-xs text-slate-700 space-y-1.5">
+            <p className="font-bold text-slate-900">How owner activation works:</p>
+            <p>1. Complete personal, legal, and property address details, then upload at least one room photo.</p>
+            <p>2. Click <strong>Submit application</strong> so our Super Admin team can review your property.</p>
+            <p>3. Once approved, your Owner Workspace unlocks Rooms, Enquiries, Occupants, and Wardens.</p>
+          </div>
+        </div>
       </div>
     );
   }

@@ -140,11 +140,13 @@ export default function HomePage() {
   const [reviewSuccess, setReviewSuccess] = useState(false);
   const [reviewError, setReviewError] = useState('');
 
-  const loadDiscovery = useCallback(async () => {
-    setHostelsLoading(true);
-    setRoomsLoading(true);
-    setHostelError(false);
-    setRoomError(false);
+  const loadDiscovery = useCallback(async (silent = false) => {
+    if (!silent) {
+      setHostelsLoading(true);
+      setRoomsLoading(true);
+      setHostelError(false);
+      setRoomError(false);
+    }
 
     const [hostelResult, roomResult, bannerResult, reviewResult] = await Promise.allSettled([
       apiClient.get<HostelListing[]>('/api/discovery/hostels'),
@@ -154,20 +156,36 @@ export default function HomePage() {
     ]);
 
     if (hostelResult.status === 'fulfilled') setHostels(hostelResult.value.data);
-    else setHostelError(true);
+    else if (!silent) setHostelError(true);
 
-    if (roomResult.status === 'fulfilled') setRooms(roomResult.value.data);
-    else setRoomError(true);
+    if (roomResult.status === 'fulfilled') {
+      setRooms((roomResult.value.data || []).filter((room) => room.availableBeds > 0));
+    } else if (!silent) {
+      setRoomError(true);
+    }
 
     if (bannerResult.status === 'fulfilled') setBanners(bannerResult.value.data);
     if (reviewResult.status === 'fulfilled') setReviews(reviewResult.value.data);
 
-    setHostelsLoading(false);
-    setRoomsLoading(false);
+    if (!silent) {
+      setHostelsLoading(false);
+      setRoomsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     void loadDiscovery();
+    const refreshSilently = () => {
+      if (document.visibilityState === 'visible') {
+        void loadDiscovery(true);
+      }
+    };
+    window.addEventListener('focus', refreshSilently);
+    document.addEventListener('visibilitychange', refreshSilently);
+    return () => {
+      window.removeEventListener('focus', refreshSilently);
+      document.removeEventListener('visibilitychange', refreshSilently);
+    };
   }, [loadDiscovery]);
 
   useEffect(() => {
@@ -497,10 +515,11 @@ export default function HomePage() {
               </div>
               <Link
                 to="/hostels"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-700 hover:text-primary-800 transition shrink-0"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary-700 hover:bg-primary-800 text-white px-4 py-2.5 text-xs sm:text-sm font-bold shadow-sm transition hover:shadow-md group shrink-0"
               >
+                <Building2 size={16} />
                 <span>View all hostels ({hostels.length})</span>
-                <ArrowRight size={13} />
+                <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
 

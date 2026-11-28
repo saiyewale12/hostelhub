@@ -56,7 +56,7 @@ export default function HostelDetailsPage() {
           apiClient.get<RoomListing[]>(`/api/discovery/hostels/${id}/rooms`).catch(() => ({ data: [] })),
         ]);
         setHostel(hostelRes.data);
-        setRooms(roomsRes.data || []);
+        setRooms((roomsRes.data || []).filter((r) => r.availableBeds > 0));
       } catch {
         setError("We couldn't load this hostel right now.");
       } finally {

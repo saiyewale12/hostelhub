@@ -1,6 +1,6 @@
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 
-export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'OWNER' | 'ROOM_OWNER' | 'WARDEN' | 'STUDENT' | 'USER';
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'OWNER' | 'ROOM_OWNER' | 'PENDING_OWNER' | 'WARDEN' | 'STUDENT' | 'USER';
 
 export interface AuthUser {
   id: number;

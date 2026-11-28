@@ -2,6 +2,8 @@ package com.hostelhub.controller;
 
 import com.hostelhub.dto.LoginRequestDTO;
 import com.hostelhub.dto.LoginResponseDTO;
+import com.hostelhub.dto.UserRequestDTO;
+import com.hostelhub.dto.UserResponseDTO;
 import com.hostelhub.entity.User;
 import com.hostelhub.exception.InvalidCredentialsException;
 import com.hostelhub.security.JwtService;
@@ -64,5 +66,49 @@ class UserControllerTest {
         });
 
         assertEquals("Invalid email or password.", ex.getMessage());
+    }
+
+    @Test
+    void testCreateUser_OwnerSignupGetsPendingOwnerRole() {
+        UserRequestDTO requestDTO = new UserRequestDTO();
+        requestDTO.setName("Owner Applicant");
+        requestDTO.setEmail("owner@example.com");
+        requestDTO.setPassword("password123");
+        requestDTO.setPhone("9876543210");
+        requestDTO.setRole("OWNER");
+
+        when(userService.createUser(any(User.class), isNull())).thenAnswer(invocation -> {
+            User arg = invocation.getArgument(0);
+            arg.setId(10L);
+            return arg;
+        });
+
+        ResponseEntity<UserResponseDTO> response = userController.createUser(requestDTO);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("PENDING_OWNER", response.getBody().getRole());
+    }
+
+    @Test
+    void testCreateUser_PrivilegedAdminRoleDowngradedToStudent() {
+        UserRequestDTO requestDTO = new UserRequestDTO();
+        requestDTO.setName("Escalation Attempt");
+        requestDTO.setEmail("hacker@example.com");
+        requestDTO.setPassword("password123");
+        requestDTO.setPhone("9876543210");
+        requestDTO.setRole("SUPER_ADMIN");
+
+        when(userService.createUser(any(User.class), isNull())).thenAnswer(invocation -> {
+            User arg = invocation.getArgument(0);
+            arg.setId(11L);
+            return arg;
+        });
+
+        ResponseEntity<UserResponseDTO> response = userController.createUser(requestDTO);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("STUDENT", response.getBody().getRole());
     }
 }

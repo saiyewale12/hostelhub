@@ -34,17 +34,20 @@ public class OwnerApplicationService {
     private final UserRepository users;
     private final HostelRepository hostels;
     private final OwnerApplicationPhotoStorage storage;
+    private final NotificationService notificationService;
 
     public OwnerApplicationService(OwnerApplicationRepository applications,
                                    OwnerApplicationPhotoRepository photos,
                                    UserRepository users,
                                    HostelRepository hostels,
-                                   OwnerApplicationPhotoStorage storage) {
+                                   OwnerApplicationPhotoStorage storage,
+                                   NotificationService notificationService) {
         this.applications = applications;
         this.photos = photos;
         this.users = users;
         this.hostels = hostels;
         this.storage = storage;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -99,7 +102,7 @@ public class OwnerApplicationService {
     @Transactional
     public OwnerApplicationResponse uploadPhoto(Long id, MultipartFile file) {
         OwnerApplication app = requireOwnerApplication(id);
-        requireEditable(app);
+        requirePhotosEditable(app);
         if (app.getPhotos().size() >= 10) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A maximum of 10 photos is supported.");
         }
@@ -116,7 +119,7 @@ public class OwnerApplicationService {
     @Transactional
     public void deletePhoto(Long id, Long photoId) {
         OwnerApplication app = requireOwnerApplication(id);
-        requireEditable(app);
+        requirePhotosEditable(app);
         OwnerApplicationPhoto photo = photos.findByIdAndApplicationId(photoId, id)
                 .orElseThrow(() -> new ResourceNotFoundException("Photo not found on this application."));
         storage.delete(photo.getStorageName());
@@ -132,7 +135,18 @@ public class OwnerApplicationService {
         app.setStatus(OwnerApplicationStatus.SUBMITTED);
         app.setSubmittedAt(LocalDateTime.now());
         app.addReview(new OwnerApplicationReview(app.getOwner(), "SUBMITTED", "Application submitted for super-admin verification."));
-        return toResponse(applications.save(app));
+        OwnerApplication saved = applications.save(app);
+        List<User> admins = users.findByRoleIn(List.of("SUPER_ADMIN", "ADMIN"));
+        for (User admin : admins) {
+            notificationService.createNotification(
+                    admin,
+                    "New Owner Verification: " + saved.getPropertyName(),
+                    saved.getPersonalName() + " submitted an owner onboarding request for " + saved.getCity() + ".",
+                    "OWNER_APPLICATION",
+                    "/superadmin/owner-applications"
+            );
+        }
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -186,22 +200,51 @@ public class OwnerApplicationService {
         User reviewer = currentUser();
         requireAdminRole(reviewer);
         OwnerApplication app = applications.findById(id).orElseThrow(() -> new ResourceNotFoundException("Application not found."));
-        if (app.getStatus() != OwnerApplicationStatus.SUBMITTED && app.getStatus() != OwnerApplicationStatus.PENDING && app.getStatus() != OwnerApplicationStatus.OWNER_REPLIED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only submitted, pending, or owner-replied applications can be reviewed.");
+        if (app.getStatus() != OwnerApplicationStatus.SUBMITTED
+                && app.getStatus() != OwnerApplicationStatus.PENDING
+                && app.getStatus() != OwnerApplicationStatus.OWNER_REPLIED
+                && app.getStatus() != OwnerApplicationStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only submitted, pending, draft, or owner-replied applications can be reviewed.");
         }
         String decision = request.decision().trim().toUpperCase(Locale.ROOT);
         switch (decision) {
             case "APPROVE" -> {
+                validateComplete(app);
                 activateProperty(app);
                 app.setStatus(OwnerApplicationStatus.APPROVED);
                 User applicant = app.getOwner();
-                if (Role.isRegularUser(applicant.getRole()) || "OWNER".equalsIgnoreCase(applicant.getRole())) {
+                if (Role.isRegularUser(applicant.getRole()) || Role.isPendingOwner(applicant.getRole()) || "OWNER".equalsIgnoreCase(applicant.getRole())) {
                     applicant.setRole("ROOM_OWNER");
                     users.save(applicant);
                 }
+                notificationService.createNotification(
+                        applicant,
+                        "Property Approved: " + app.getPropertyName(),
+                        "Your owner onboarding request was approved! Sign in again to access your full Owner Workspace.",
+                        "OWNER_APPROVED",
+                        "/owner"
+                );
             }
-            case "REQUEST_CHANGES" -> app.setStatus(OwnerApplicationStatus.CHANGES_REQUESTED);
-            case "REJECT" -> app.setStatus(OwnerApplicationStatus.REJECTED);
+            case "REQUEST_CHANGES" -> {
+                app.setStatus(OwnerApplicationStatus.CHANGES_REQUESTED);
+                notificationService.createNotification(
+                        app.getOwner(),
+                        "Changes Requested: " + app.getPropertyName(),
+                        request.message().trim(),
+                        "OWNER_CHANGES_REQUESTED",
+                        "/owner/onboarding"
+                );
+            }
+            case "REJECT" -> {
+                app.setStatus(OwnerApplicationStatus.REJECTED);
+                notificationService.createNotification(
+                        app.getOwner(),
+                        "Application Update: " + app.getPropertyName(),
+                        request.message().trim(),
+                        "OWNER_REJECTED",
+                        "/owner/onboarding"
+                );
+            }
             case "SUSPEND" -> app.setStatus(OwnerApplicationStatus.SUSPENDED);
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Decision must be APPROVE, REQUEST_CHANGES, REJECT, or SUSPEND.");
         }
@@ -263,6 +306,14 @@ public class OwnerApplicationService {
         }
     }
 
+    private void requirePhotosEditable(OwnerApplication app) {
+        if (app.getStatus() != OwnerApplicationStatus.DRAFT
+                && app.getStatus() != OwnerApplicationStatus.CHANGES_REQUESTED
+                && app.getStatus() != OwnerApplicationStatus.SUBMITTED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Photos cannot be modified in this application status.");
+        }
+    }
+
     private OwnerApplication requireOwnerApplication(Long id) {
         User user = currentUser();
         requireOwnerOrApplicantRole(user);
@@ -288,7 +339,7 @@ public class OwnerApplicationService {
     }
 
     private void requireOwnerOrApplicantRole(User user) {
-        if (!Role.isOwner(user.getRole()) && !Role.isRegularUser(user.getRole())) {
+        if (!Role.isOwner(user.getRole()) && !Role.isPendingOwner(user.getRole()) && !Role.isRegularUser(user.getRole())) {
             throw new AccessDeniedException("This action is not available to your role.");
         }
     }

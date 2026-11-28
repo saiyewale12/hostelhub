@@ -50,6 +50,7 @@ public class RoomService {
         validateRoomDetails(room);
 
         room.setHostel(hostel);
+        syncStatusWithVacancies(room);
         if (room.getApprovalStatus() == null) {
             room.setApprovalStatus(RoomApprovalStatus.APPROVED);
         }
@@ -176,6 +177,7 @@ public class RoomService {
         existingRoom.setCapacity(roomDetails.getCapacity());
         existingRoom.setOccupiedBeds(roomDetails.getOccupiedBeds());
         existingRoom.setStatus(roomDetails.getStatus());
+        syncStatusWithVacancies(existingRoom);
 
         if (roomDetails.getOccupancyType() != null) existingRoom.setOccupancyType(roomDetails.getOccupancyType());
         if (roomDetails.getRentAmount() != null) existingRoom.setRentAmount(roomDetails.getRentAmount());
@@ -322,6 +324,18 @@ public class RoomService {
             if (room.getCapacity() < 1) {
                 throw new IllegalArgumentException("Capacity must be at least 1.");
             }
+        }
+    }
+
+    private void syncStatusWithVacancies(Room room) {
+        if (room.getStatus() == RoomStatus.MAINTENANCE) {
+            return;
+        }
+        if (room.getAvailableVacancies() == 0) {
+            room.setStatus(RoomStatus.FULL);
+        } else if (room.getStatus() == RoomStatus.FULL) {
+            int occ = room.getOccupiedBeds() != null ? room.getOccupiedBeds() : 0;
+            room.setStatus(occ > 0 ? RoomStatus.OCCUPIED : RoomStatus.AVAILABLE);
         }
     }
 }
