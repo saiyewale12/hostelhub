@@ -1,10 +1,14 @@
 package com.hostelhub.service;
 
 import com.hostelhub.entity.Hostel;
+import com.hostelhub.entity.OwnerApplication;
+import com.hostelhub.entity.OwnerApplicationPhoto;
 import com.hostelhub.entity.User;
 import com.hostelhub.exception.InvalidCredentialsException;
 import com.hostelhub.exception.ResourceNotFoundException;
 import com.hostelhub.repository.HostelRepository;
+import com.hostelhub.repository.OwnerApplicationRepository;
+import com.hostelhub.repository.OwnerApplicationReviewRepository;
 import com.hostelhub.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +33,15 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
+
+    @Mock
+    private OwnerApplicationRepository ownerApplicationRepository;
+
+    @Mock
+    private OwnerApplicationReviewRepository ownerApplicationReviewRepository;
+
+    @Mock
+    private OwnerApplicationPhotoStorage ownerApplicationPhotoStorage;
 
     @Mock
     private UserRepository userRepository;
@@ -161,6 +174,37 @@ class UserServiceTest {
 
         assertThrows(AccessDeniedException.class, () -> userService.getAllUsers());
         verify(userRepository, never()).findAll();
+    }
+
+    @Test
+    void deleteUserRemovesPendingOwnerApplicationsHistoryAndPhotos() {
+        User admin = new User("Admin", "admin@example.com", "encoded", "0000000000", "ADMIN");
+        admin.setId(99L);
+        authenticateAs(admin);
+        lenient().when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+
+        User pendingOwner = new User("Pending Owner", "pending@example.com", "encoded", "4444444444", "PENDING_OWNER");
+        pendingOwner.setId(14L);
+        when(userRepository.findById(14L)).thenReturn(Optional.of(pendingOwner));
+
+        OwnerApplicationPhoto photo = new OwnerApplicationPhoto();
+        photo.setStorageName("legal-doc-14.pdf");
+        OwnerApplication application = new OwnerApplication();
+        application.setOwner(pendingOwner);
+        photo.setApplication(application);
+        application.getPhotos().add(photo);
+
+        when(ownerApplicationRepository.findByOwnerIdOrderByUpdatedAtDesc(14L)).thenReturn(List.of(application));
+
+        userService.deleteUser(14L);
+
+        verify(ownerApplicationReviewRepository).deleteByApplicationOwnerId(14L);
+        verify(ownerApplicationReviewRepository).deleteByActorId(14L);
+        verify(ownerApplicationRepository).deleteAll(List.of(application));
+        verify(ownerApplicationRepository).flush();
+        verify(userRepository).delete(pendingOwner);
+        verify(userRepository).flush();
+        verify(ownerApplicationPhotoStorage).delete("legal-doc-14.pdf");
     }
 
     private void authenticateAs(User user) {

@@ -56,6 +56,9 @@ public class OwnerApplication {
     private LocalDateTime submittedAt;
     private LocalDateTime decidedAt;
 
+    @Column(name = "requested_fields", columnDefinition = "TEXT")
+    private String requestedFields;
+
     @OneToMany(mappedBy = "application", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("uploadedAt ASC")
     private List<OwnerApplicationPhoto> photos = new ArrayList<>();
@@ -108,6 +111,8 @@ public class OwnerApplication {
     public void setSubmittedAt(LocalDateTime submittedAt) { this.submittedAt = submittedAt; }
     public LocalDateTime getDecidedAt() { return decidedAt; }
     public void setDecidedAt(LocalDateTime decidedAt) { this.decidedAt = decidedAt; }
+    public String getRequestedFields() { return requestedFields; }
+    public void setRequestedFields(String requestedFields) { this.requestedFields = requestedFields; }
     public List<OwnerApplicationPhoto> getPhotos() { return photos; }
     public List<OwnerApplicationReview> getHistory() { return history; }
 }

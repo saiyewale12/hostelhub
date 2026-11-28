@@ -222,6 +222,7 @@ export interface OwnerApplicationPhoto {
   contentType: string;
   sizeBytes: number;
   uploadedAt: string;
+  documentType?: 'ROOM_PHOTO' | 'LEGAL_DOCUMENT';
 }
 
 export interface OwnerApplicationHistoryEntry {
@@ -246,6 +247,7 @@ export interface OwnerApplication extends OwnerApplicationPayload {
   reviewedAt?: string;
   createdAt: string;
   updatedAt: string;
+  requestedFields?: string[];
   photos: OwnerApplicationPhoto[];
   history: OwnerApplicationHistoryEntry[];
 }

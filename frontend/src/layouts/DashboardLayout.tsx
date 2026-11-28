@@ -101,7 +101,7 @@ export default function DashboardLayout({ adminPortal = false }: { adminPortal?:
     ADMIN: ['/dashboard', '/users', '/hostels', '/rooms', '/banners', '/owner-applications', '/reviews'],
     OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens', '/onboarding'],
     ROOM_OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens', '/onboarding'],
-    PENDING_OWNER: ['/dashboard', '/onboarding'],
+    PENDING_OWNER: ['/dashboard'],
     WARDEN: ['/dashboard', '/enquiries', '/rooms', '/occupants'],
     STUDENT: ['/dashboard', '/enquiries', '/admissions'],
     USER: ['/dashboard', '/enquiries', '/admissions'],

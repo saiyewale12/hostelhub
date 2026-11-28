@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authService } from '../services/authService';
-import { ownerApplicationService } from '../services/ownerApplicationService';
+import {
+  ownerApplicationService,
+  LEGAL_DOC_SUPPORTED_PLACEHOLDER,
+  validateLegalDocumentFile,
+} from '../services/ownerApplicationService';
 import { useAuth } from '../context/AuthContext';
 import {
   UserPlus,
@@ -12,6 +16,9 @@ import {
   ShieldCheck,
   User,
   ArrowRight,
+  FileText,
+  Upload,
+  X,
 } from 'lucide-react';
 
 export default function SignUpPage() {
@@ -37,6 +44,8 @@ export default function SignUpPage() {
   const [panNumber, setPanNumber] = useState('');
   const [businessRegistrationNumber, setBusinessRegistrationNumber] = useState('');
   const [gstNumber, setGstNumber] = useState('');
+  const [legalDocuments, setLegalDocuments] = useState<File[]>([]);
+  const [docError, setDocError] = useState<string | null>(null);
 
   // Step 2: Property & Location fields (Owner only)
   const [propertyName, setPropertyName] = useState('');
@@ -89,8 +98,34 @@ export default function SignUpPage() {
         setError('Please enter a valid 15-character GSTIN or leave it blank.');
         return;
       }
+      if (legalDocuments.length === 0) {
+        setError('Please upload at least one legal document photo or PDF (max 5 MB each).');
+        return;
+      }
       setOwnerStep(2);
     }
+  };
+
+  const handleLegalDocumentSelect = (files: FileList | null) => {
+    if (!files?.length) return;
+    setDocError(null);
+    const validFiles: File[] = [];
+    for (const file of Array.from(files)) {
+      const validationMsg = validateLegalDocumentFile(file);
+      if (validationMsg) {
+        setDocError(validationMsg);
+        return;
+      }
+      if (!legalDocuments.some((existing) => existing.name === file.name && existing.size === file.size)) {
+        validFiles.push(file);
+      }
+    }
+    setLegalDocuments((prev) => [...prev, ...validFiles].slice(0, 10));
+  };
+
+  const removeLegalDocument = (index: number) => {
+    setDocError(null);
+    setLegalDocuments((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handlePreviousOwnerStep = () => {
@@ -192,15 +227,18 @@ export default function SignUpPage() {
           state: state.trim(),
           pinCode: pinCode.trim(),
         });
+        for (const docFile of legalDocuments) {
+          await ownerApplicationService.uploadPhoto(draft.id, docFile, 'LEGAL_DOCUMENT');
+        }
         await ownerApplicationService.submit(draft.id);
       } catch (appErr) {
         console.warn('Draft auto-creation notice:', appErr);
       }
 
-      setSuccess('Owner onboarding submitted for admin verification! Redirecting to your onboarding status...');
+      setSuccess('Owner registration submitted for admin verification! Redirecting to your status dashboard...');
       setTimeout(() => {
         login(authUser);
-        navigate('/owner/onboarding', { replace: true });
+        navigate('/owner', { replace: true });
       }, 1200);
     } catch (err: any) {
       if (err.response?.data?.message) {
@@ -470,6 +508,75 @@ export default function SignUpPage() {
                       disabled={loading}
                     />
                   </div>
+                </div>
+
+                {/* Legal Documents Upload (PDF / Image, Max 5 MB) */}
+                <div>
+                  <label className="label" htmlFor="legalDocumentsInput">
+                    Legal Verification Documents (PDF or Image) *
+                  </label>
+                  <p className="text-[11px] text-slate-600 mb-2 bg-sand-50 border border-secondary-200 rounded-lg px-3 py-2">
+                    {LEGAL_DOC_SUPPORTED_PLACEHOLDER}
+                  </p>
+                  <label
+                    htmlFor="legalDocumentsInput"
+                    className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 text-center cursor-pointer hover:border-primary-600 hover:bg-primary-50/30 transition-colors"
+                  >
+                    <Upload size={22} className="text-primary-700 mb-1.5" />
+                    <span className="text-xs font-bold text-primary-700">
+                      Click to upload legal document photos or PDFs
+                    </span>
+                    <span className="text-[11px] text-slate-500 mt-0.5">
+                      Accepted formats: PDF, JPG, PNG, WebP · Maximum 5 MB per file
+                    </span>
+                    <input
+                      id="legalDocumentsInput"
+                      type="file"
+                      multiple
+                      accept=".pdf,application/pdf,image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      disabled={loading}
+                      onChange={(e) => {
+                        handleLegalDocumentSelect(e.target.files);
+                        e.currentTarget.value = '';
+                      }}
+                    />
+                  </label>
+
+                  {docError && (
+                    <p role="alert" className="mt-2 text-xs font-semibold text-red-700 flex items-center gap-1.5">
+                      <AlertCircle size={14} className="shrink-0" />
+                      <span>{docError}</span>
+                    </p>
+                  )}
+
+                  {legalDocuments.length > 0 && (
+                    <ul className="mt-3 space-y-2">
+                      {legalDocuments.map((doc, idx) => (
+                        <li
+                          key={`${doc.name}-${doc.size}-${idx}`}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <FileText size={15} className="text-primary-700 shrink-0" />
+                            <span className="font-semibold text-slate-800 truncate">{doc.name}</span>
+                            <span className="shrink-0 rounded bg-sand-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                              {doc.type === 'application/pdf' || doc.name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'IMAGE'} ·{' '}
+                              {(doc.size / (1024 * 1024)).toFixed(2)} MB
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeLegalDocument(idx)}
+                            className="text-slate-400 hover:text-red-700 p-1"
+                            aria-label={`Remove ${doc.name}`}
+                          >
+                            <X size={14} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 <div className="flex gap-3 pt-2">

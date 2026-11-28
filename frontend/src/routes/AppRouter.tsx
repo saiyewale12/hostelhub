@@ -39,8 +39,11 @@ function OnboardingRouteRedirect() {
   if (!isAuthenticated || !user) {
     return <Navigate to="/signup?role=owner" replace />;
   }
-  if (user.role === 'OWNER' || user.role === 'ROOM_OWNER' || user.role === 'PENDING_OWNER') {
+  if (user.role === 'OWNER' || user.role === 'ROOM_OWNER') {
     return <Navigate to="/owner/onboarding" replace />;
+  }
+  if (user.role === 'PENDING_OWNER') {
+    return <Navigate to="/owner" replace />;
   }
   if (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN') {
     return <Navigate to="/superadmin/owner-applications" replace />;
@@ -76,10 +79,10 @@ const router = createBrowserRouter([
         element: <DashboardLayout />,
         children: [
           { index: true, element: <DashboardPage /> },
-          { path: 'onboarding', element: <OwnerOnboardingPage /> },
           {
             element: <RoleRoute role="OWNER" />,
             children: [
+              { path: 'onboarding', element: <OwnerOnboardingPage /> },
               { path: 'enquiries', element: <OwnerEnquiriesPage /> },
               { path: 'rooms', element: <RoomsPage /> },
               { path: 'occupants', element: <OwnerOccupantsPage /> },

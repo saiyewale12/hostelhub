@@ -24,11 +24,37 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class OwnerApplicationService {
+    private static final Map<String, String> CHANGE_FIELD_LABELS = createChangeFieldLabels();
+
+    private static Map<String, String> createChangeFieldLabels() {
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put("personalName", "Contact Name");
+        map.put("personalEmail", "Contact Email");
+        map.put("personalPhone", "Mobile Number");
+        map.put("legalName", "Legal Entity Name");
+        map.put("panNumber", "PAN Number");
+        map.put("businessRegistrationNumber", "Business Registration Number");
+        map.put("gstNumber", "GSTIN");
+        map.put("propertyName", "Property Name");
+        map.put("addressLine", "Street Address");
+        map.put("locality", "Locality / Area");
+        map.put("city", "City");
+        map.put("state", "State");
+        map.put("pinCode", "PIN Code");
+        map.put("legalDocuments", "Legal Verification Documents");
+        map.put("roomPhotos", "Room Photos");
+        return Map.copyOf(map);
+    }
     private final OwnerApplicationRepository applications;
     private final OwnerApplicationPhotoRepository photos;
     private final UserRepository users;
@@ -83,33 +109,51 @@ public class OwnerApplicationService {
         if (app.getStatus() != OwnerApplicationStatus.DRAFT && app.getStatus() != OwnerApplicationStatus.CHANGES_REQUESTED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This application is not editable in its current status.");
         }
-        app.setPersonalName(nz(request.personalName()));
-        app.setPersonalEmail(nz(request.personalEmail()));
-        app.setPersonalPhone(nz(request.personalPhone()));
-        app.setLegalName(nz(request.legalName()));
-        app.setPanNumber(nz(request.panNumber()).toUpperCase(Locale.ROOT));
-        app.setBusinessRegistrationNumber(nz(request.businessRegistrationNumber()));
-        app.setGstNumber(nz(request.gstNumber()).toUpperCase(Locale.ROOT));
-        app.setPropertyName(nz(request.propertyName()));
-        app.setAddressLine(nz(request.addressLine()));
-        app.setLocality(nz(request.locality()));
-        app.setCity(nz(request.city()));
-        app.setState(nz(request.state()));
-        app.setPinCode(nz(request.pinCode()));
+        Set<String> allowedFields = app.getStatus() == OwnerApplicationStatus.CHANGES_REQUESTED
+                ? parseRequestedFields(app.getRequestedFields()).stream().collect(Collectors.toSet())
+                : Set.of();
+        boolean restrictToRequested = !allowedFields.isEmpty();
+
+        if (!restrictToRequested || allowedFields.contains("personalName")) app.setPersonalName(nz(request.personalName()));
+        if (!restrictToRequested || allowedFields.contains("personalEmail")) app.setPersonalEmail(nz(request.personalEmail()));
+        if (!restrictToRequested || allowedFields.contains("personalPhone")) app.setPersonalPhone(nz(request.personalPhone()));
+        if (!restrictToRequested || allowedFields.contains("legalName")) app.setLegalName(nz(request.legalName()));
+        if (!restrictToRequested || allowedFields.contains("panNumber")) app.setPanNumber(nz(request.panNumber()).toUpperCase(Locale.ROOT));
+        if (!restrictToRequested || allowedFields.contains("businessRegistrationNumber")) app.setBusinessRegistrationNumber(nz(request.businessRegistrationNumber()));
+        if (!restrictToRequested || allowedFields.contains("gstNumber")) app.setGstNumber(nz(request.gstNumber()).toUpperCase(Locale.ROOT));
+        if (!restrictToRequested || allowedFields.contains("propertyName")) app.setPropertyName(nz(request.propertyName()));
+        if (!restrictToRequested || allowedFields.contains("addressLine")) app.setAddressLine(nz(request.addressLine()));
+        if (!restrictToRequested || allowedFields.contains("locality")) app.setLocality(nz(request.locality()));
+        if (!restrictToRequested || allowedFields.contains("city")) app.setCity(nz(request.city()));
+        if (!restrictToRequested || allowedFields.contains("state")) app.setState(nz(request.state()));
+        if (!restrictToRequested || allowedFields.contains("pinCode")) app.setPinCode(nz(request.pinCode()));
         return toResponse(applications.save(app));
     }
 
     @Transactional
     public OwnerApplicationResponse uploadPhoto(Long id, MultipartFile file) {
+        return uploadPhoto(id, file, "ROOM_PHOTO");
+    }
+
+    @Transactional
+    public OwnerApplicationResponse uploadPhoto(Long id, MultipartFile file, String documentType) {
         OwnerApplication app = requireOwnerApplication(id);
         requirePhotosEditable(app);
-        if (app.getPhotos().size() >= 10) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A maximum of 10 photos is supported.");
+        String normalizedType = "LEGAL_DOCUMENT".equalsIgnoreCase(documentType) ? "LEGAL_DOCUMENT" : "ROOM_PHOTO";
+        long countForType = app.getPhotos().stream()
+                .filter(p -> normalizedType.equalsIgnoreCase(p.getDocumentType()))
+                .count();
+        if (countForType >= 10) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "LEGAL_DOCUMENT".equals(normalizedType)
+                            ? "A maximum of 10 legal documents is supported."
+                            : "A maximum of 10 room photos is supported.");
         }
-        var stored = storage.store(file);
+        var stored = storage.store(file, "LEGAL_DOCUMENT".equals(normalizedType));
         OwnerApplicationPhoto photo = new OwnerApplicationPhoto();
         photo.setOriginalName(stored.originalName());
         photo.setContentType(stored.contentType());
+        photo.setDocumentType(normalizedType);
         photo.setSizeBytes(stored.sizeBytes());
         photo.setStorageName(stored.storageName());
         app.addPhoto(photo);
@@ -200,18 +244,24 @@ public class OwnerApplicationService {
         User reviewer = currentUser();
         requireAdminRole(reviewer);
         OwnerApplication app = applications.findById(id).orElseThrow(() -> new ResourceNotFoundException("Application not found."));
-        if (app.getStatus() != OwnerApplicationStatus.SUBMITTED
+        String decision = request.decision().trim().toUpperCase(Locale.ROOT);
+        boolean isSuspendOrChangesOnApproved = app.getStatus() == OwnerApplicationStatus.APPROVED
+                && ("SUSPEND".equals(decision) || "REQUEST_CHANGES".equals(decision));
+        if (!isSuspendOrChangesOnApproved
+                && app.getStatus() != OwnerApplicationStatus.SUBMITTED
                 && app.getStatus() != OwnerApplicationStatus.PENDING
                 && app.getStatus() != OwnerApplicationStatus.OWNER_REPLIED
-                && app.getStatus() != OwnerApplicationStatus.DRAFT) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only submitted, pending, draft, or owner-replied applications can be reviewed.");
+                && app.getStatus() != OwnerApplicationStatus.DRAFT
+                && app.getStatus() != OwnerApplicationStatus.CHANGES_REQUESTED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This application cannot be reviewed in its current status (" + app.getStatus() + ").");
         }
-        String decision = request.decision().trim().toUpperCase(Locale.ROOT);
+        String historyMessage = request.message().trim();
         switch (decision) {
             case "APPROVE" -> {
                 validateComplete(app);
                 activateProperty(app);
                 app.setStatus(OwnerApplicationStatus.APPROVED);
+                app.setRequestedFields(null);
                 User applicant = app.getOwner();
                 if (Role.isRegularUser(applicant.getRole()) || Role.isPendingOwner(applicant.getRole()) || "OWNER".equalsIgnoreCase(applicant.getRole())) {
                     applicant.setRole("ROOM_OWNER");
@@ -226,30 +276,50 @@ public class OwnerApplicationService {
                 );
             }
             case "REQUEST_CHANGES" -> {
+                List<String> validFields = request.requestedFields() == null
+                        ? List.of()
+                        : request.requestedFields().stream()
+                            .filter(f -> f != null && CHANGE_FIELD_LABELS.containsKey(f.trim()))
+                            .map(String::trim)
+                            .distinct()
+                            .toList();
                 app.setStatus(OwnerApplicationStatus.CHANGES_REQUESTED);
+                app.setRequestedFields(validFields.isEmpty() ? null : String.join(",", validFields));
+
+                String requestedSummary = validFields.stream()
+                        .map(CHANGE_FIELD_LABELS::get)
+                        .collect(Collectors.joining(", "));
+                String notificationBody = validFields.isEmpty()
+                        ? request.message().trim()
+                        : "Requested updates for: " + requestedSummary + ". Note: " + request.message().trim();
+                if (!validFields.isEmpty()) {
+                    historyMessage = "[Requested: " + requestedSummary + "] " + request.message().trim();
+                }
+
                 notificationService.createNotification(
                         app.getOwner(),
                         "Changes Requested: " + app.getPropertyName(),
-                        request.message().trim(),
+                        notificationBody,
                         "OWNER_CHANGES_REQUESTED",
-                        "/owner/onboarding"
+                        "/owner"
                 );
             }
             case "REJECT" -> {
                 app.setStatus(OwnerApplicationStatus.REJECTED);
+                app.setRequestedFields(null);
                 notificationService.createNotification(
                         app.getOwner(),
                         "Application Update: " + app.getPropertyName(),
                         request.message().trim(),
                         "OWNER_REJECTED",
-                        "/owner/onboarding"
+                        "/owner"
                 );
             }
             case "SUSPEND" -> app.setStatus(OwnerApplicationStatus.SUSPENDED);
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Decision must be APPROVE, REQUEST_CHANGES, REJECT, or SUSPEND.");
         }
         app.setDecidedAt(LocalDateTime.now());
-        app.addReview(new OwnerApplicationReview(reviewer, decision, request.message().trim()));
+        app.addReview(new OwnerApplicationReview(reviewer, decision, historyMessage));
         return toResponse(applications.save(app));
     }
 
@@ -346,12 +416,54 @@ public class OwnerApplicationService {
 
     private OwnerApplicationResponse toResponse(OwnerApplication app) {
         List<OwnerApplicationResponse.Photo> photoDtos = app.getPhotos().stream()
-                .map(photo -> new OwnerApplicationResponse.Photo(photo.getId(), photo.getOriginalName(), photo.getContentType(), photo.getSizeBytes(), photo.getUploadedAt()))
+                .map(photo -> new OwnerApplicationResponse.Photo(
+                        photo.getId(),
+                        photo.getOriginalName(),
+                        photo.getContentType(),
+                        photo.getSizeBytes(),
+                        photo.getUploadedAt(),
+                        photo.getDocumentType() != null ? photo.getDocumentType() : "ROOM_PHOTO"
+                ))
                 .toList();
         List<OwnerApplicationResponse.HistoryEntry> history = app.getHistory().stream()
                 .map(entry -> new OwnerApplicationResponse.HistoryEntry(entry.getId(), entry.getActor().getName(), entry.getActor().getRole(), entry.getAction(), entry.getMessage(), entry.getCreatedAt()))
                 .toList();
-        return new OwnerApplicationResponse(app.getId(), app.getStatus(), app.getOwner().getEmail(), app.getPersonalName(), app.getPersonalEmail(), app.getPersonalPhone(), app.getLegalName(), app.getPanNumber(), app.getBusinessRegistrationNumber(), app.getGstNumber(), app.getPropertyName(), app.getAddressLine(), app.getLocality(), app.getCity(), app.getState(), app.getPinCode(), app.getCreatedAt(), app.getUpdatedAt(), app.getSubmittedAt(), app.getDecidedAt(), photoDtos, history);
+        return new OwnerApplicationResponse(
+                app.getId(),
+                app.getStatus(),
+                app.getOwner().getEmail(),
+                app.getPersonalName(),
+                app.getPersonalEmail(),
+                app.getPersonalPhone(),
+                app.getLegalName(),
+                app.getPanNumber(),
+                app.getBusinessRegistrationNumber(),
+                app.getGstNumber(),
+                app.getPropertyName(),
+                app.getAddressLine(),
+                app.getLocality(),
+                app.getCity(),
+                app.getState(),
+                app.getPinCode(),
+                app.getCreatedAt(),
+                app.getUpdatedAt(),
+                app.getSubmittedAt(),
+                app.getDecidedAt(),
+                parseRequestedFields(app.getRequestedFields()),
+                photoDtos,
+                history
+        );
+    }
+
+    private List<String> parseRequestedFields(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty() && CHANGE_FIELD_LABELS.containsKey(s))
+                .distinct()
+                .toList();
     }
 
     private String nz(String value) { return value == null ? "" : value.trim(); }

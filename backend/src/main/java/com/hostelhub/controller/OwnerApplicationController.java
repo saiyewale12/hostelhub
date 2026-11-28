@@ -41,8 +41,11 @@ public class OwnerApplicationController {
     }
 
     @PostMapping("/{id}/photos")
-    public ResponseEntity<OwnerApplicationResponse> uploadPhoto(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.uploadPhoto(id, file));
+    public ResponseEntity<OwnerApplicationResponse> uploadPhoto(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "documentType", required = false, defaultValue = "ROOM_PHOTO") String documentType) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.uploadPhoto(id, file, documentType));
     }
 
     @DeleteMapping("/{id}/photos/{photoId}")

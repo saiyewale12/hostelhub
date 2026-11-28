@@ -18,6 +18,8 @@ public class OwnerApplicationPhoto {
     private String originalName;
     @Column(nullable = false, length = 80)
     private String contentType;
+    @Column(name = "document_type", nullable = false, length = 30)
+    private String documentType = "ROOM_PHOTO";
     @Column(nullable = false)
     private long sizeBytes;
     @Column(nullable = false)
@@ -32,6 +34,8 @@ public class OwnerApplicationPhoto {
     public void setOriginalName(String originalName) { this.originalName = originalName; }
     public String getContentType() { return contentType; }
     public void setContentType(String contentType) { this.contentType = contentType; }
+    public String getDocumentType() { return documentType; }
+    public void setDocumentType(String documentType) { this.documentType = documentType; }
     public long getSizeBytes() { return sizeBytes; }
     public void setSizeBytes(long sizeBytes) { this.sizeBytes = sizeBytes; }
     public LocalDateTime getUploadedAt() { return uploadedAt; }

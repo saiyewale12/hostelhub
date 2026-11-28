@@ -23,11 +23,27 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final HostelRepository hostelRepository;
+    private final com.hostelhub.repository.OwnerApplicationRepository ownerApplicationRepository;
+    private final com.hostelhub.repository.OwnerApplicationReviewRepository ownerApplicationReviewRepository;
+    private final OwnerApplicationPhotoStorage ownerApplicationPhotoStorage;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public UserService(UserRepository userRepository, HostelRepository hostelRepository) {
+        this(userRepository, hostelRepository, null, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public UserService(
+            UserRepository userRepository,
+            HostelRepository hostelRepository,
+            com.hostelhub.repository.OwnerApplicationRepository ownerApplicationRepository,
+            com.hostelhub.repository.OwnerApplicationReviewRepository ownerApplicationReviewRepository,
+            OwnerApplicationPhotoStorage ownerApplicationPhotoStorage) {
         this.userRepository = userRepository;
         this.hostelRepository = hostelRepository;
+        this.ownerApplicationRepository = ownerApplicationRepository;
+        this.ownerApplicationReviewRepository = ownerApplicationReviewRepository;
+        this.ownerApplicationPhotoStorage = ownerApplicationPhotoStorage;
     }
 
     public User createUser(User user, Long hostelId) {
@@ -100,9 +116,48 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    /**
+     * Delete a user after removing dependent owner-onboarding records and stored files
+     * so PostgreSQL foreign keys never block user deletion.
+     */
+    @org.springframework.transaction.annotation.Transactional
     public void deleteUser(Long id) {
         User user = getUserById(id);
+        var storedFilesToDelete = new java.util.ArrayList<String>();
+
+        if (ownerApplicationRepository != null) {
+            var applications = ownerApplicationRepository.findByOwnerIdOrderByUpdatedAtDesc(id);
+            if (applications != null) {
+                for (var application : applications) {
+                    if (application.getPhotos() != null) {
+                        for (var photo : application.getPhotos()) {
+                            if (photo.getStorageName() != null) {
+                                storedFilesToDelete.add(photo.getStorageName());
+                            }
+                        }
+                    }
+                }
+            }
+            if (ownerApplicationReviewRepository != null) {
+                ownerApplicationReviewRepository.deleteByApplicationOwnerId(id);
+                ownerApplicationReviewRepository.deleteByActorId(id);
+            }
+            if (applications != null && !applications.isEmpty()) {
+                ownerApplicationRepository.deleteAll(applications);
+                ownerApplicationRepository.flush();
+            }
+        } else if (ownerApplicationReviewRepository != null) {
+            ownerApplicationReviewRepository.deleteByActorId(id);
+        }
+
         userRepository.delete(user);
+        userRepository.flush();
+
+        if (ownerApplicationPhotoStorage != null) {
+            for (String storageName : storedFilesToDelete) {
+                ownerApplicationPhotoStorage.delete(storageName);
+            }
+        }
     }
 
     public User loginUser(String email, String rawPassword) {

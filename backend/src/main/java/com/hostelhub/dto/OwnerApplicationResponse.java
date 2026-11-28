@@ -25,9 +25,10 @@ public record OwnerApplicationResponse(
         LocalDateTime updatedAt,
         LocalDateTime submittedAt,
         LocalDateTime decidedAt,
+        List<String> requestedFields,
         List<Photo> photos,
         List<HistoryEntry> history
 ) {
-    public record Photo(Long id, String originalName, String contentType, long sizeBytes, LocalDateTime uploadedAt) { }
+    public record Photo(Long id, String originalName, String contentType, long sizeBytes, LocalDateTime uploadedAt, String documentType) { }
     public record HistoryEntry(Long id, String actorName, String actorRole, String action, String message, LocalDateTime createdAt) { }
 }

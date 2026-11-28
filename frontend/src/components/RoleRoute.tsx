@@ -7,8 +7,8 @@ export function roleHomePath(role?: Role): string {
     case 'SUPER_ADMIN':
     case 'ADMIN': return '/superadmin';
     case 'OWNER':
-    case 'ROOM_OWNER': return '/owner';
-    case 'PENDING_OWNER': return '/owner/onboarding';
+    case 'ROOM_OWNER':
+    case 'PENDING_OWNER': return '/owner';
     case 'WARDEN': return '/warden';
     case 'STUDENT':
     case 'USER': return '/student';

@@ -4,8 +4,13 @@ import apiClient from '../services/apiClient';
 import { useAuth } from '../context/AuthContext';
 import allocationService from '../services/allocationService';
 import enquiryService from '../services/enquiryService';
-import { ownerApplicationService } from '../services/ownerApplicationService';
-import type { Room, User, RoomAllocation, Enquiry, OwnerApplication } from '../types';
+import {
+  ownerApplicationService,
+  LEGAL_DOC_SUPPORTED_PLACEHOLDER,
+  OWNER_CHANGE_FIELD_LABELS,
+  validateLegalDocumentFile,
+} from '../services/ownerApplicationService';
+import type { Room, User, RoomAllocation, Enquiry, OwnerApplication, OwnerApplicationPayload } from '../types';
 import {
   Home,
   MessageSquare,
@@ -20,7 +25,7 @@ import {
 } from 'lucide-react';
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const isStudent = user?.role === 'STUDENT' || user?.role === 'USER';
   const isPendingOwner = user?.role === 'PENDING_OWNER';
   const isVerifiedOwner = user?.role === 'OWNER' || user?.role === 'ROOM_OWNER';
@@ -30,6 +35,11 @@ export default function DashboardPage() {
   const [availableBeds, setAvailableBeds] = useState<number | null>(null);
   const [userCount, setUserCount] = useState<number | null>(null);
   const [ownerApplications, setOwnerApplications] = useState<OwnerApplication[]>([]);
+  const [resubmitBusy, setResubmitBusy] = useState(false);
+  const [resubmitMessage, setResubmitMessage] = useState('');
+  const [resubmitError, setResubmitError] = useState('');
+  const [replyText, setReplyText] = useState('');
+  const [changeForm, setChangeForm] = useState<OwnerApplicationPayload | null>(null);
 
   // Student state
   const [studentAllocations, setStudentAllocations] = useState<RoomAllocation[]>([]);
@@ -51,7 +61,27 @@ export default function DashboardPage() {
       try {
         if (isPendingOwner) {
           const apps = await ownerApplicationService.mine();
-          if (active) setOwnerApplications(apps);
+          if (active) {
+            setOwnerApplications(apps);
+            const first = apps[0];
+            if (first) {
+              setChangeForm({
+                personalName: first.personalName,
+                personalEmail: first.personalEmail,
+                personalPhone: first.personalPhone,
+                legalName: first.legalName,
+                panNumber: first.panNumber,
+                businessRegistrationNumber: first.businessRegistrationNumber,
+                gstNumber: first.gstNumber,
+                propertyName: first.propertyName,
+                addressLine: first.addressLine,
+                locality: first.locality,
+                city: first.city,
+                state: first.state,
+                pinCode: first.pinCode,
+              });
+            }
+          }
         } else if (isStudent) {
           const [allocRes, enqRes] = await Promise.allSettled([
             allocationService.getMyAllocations(),
@@ -116,60 +146,307 @@ export default function DashboardPage() {
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // PENDING OWNER ONBOARDING VIEW
+  // PENDING OWNER VERIFICATION STATUS VIEW
   // ───────────────────────────────────────────────────────────────────────────
   if (isPendingOwner) {
     const latestApp = ownerApplications[0];
+    const isApproved = latestApp?.status === 'APPROVED';
     const statusText = latestApp
-      ? latestApp.status === 'DRAFT'
-        ? 'Draft — Upload room photos & submit for review'
-        : latestApp.status === 'SUBMITTED' || latestApp.status === 'PENDING' || latestApp.status === 'OWNER_REPLIED'
-          ? 'Submitted — Awaiting Super Admin verification'
-          : latestApp.status === 'CHANGES_REQUESTED'
-            ? 'Changes requested by Super Admin'
-            : latestApp.status === 'APPROVED'
-              ? 'Approved — Sign out & sign back in to unlock Owner Portal'
-              : latestApp.status.replace(/_/g, ' ')
-      : 'Not started';
+      ? latestApp.status === 'SUBMITTED' || latestApp.status === 'PENDING' || latestApp.status === 'OWNER_REPLIED' || latestApp.status === 'DRAFT'
+        ? 'Pending Verification — Under Super Admin Review'
+        : latestApp.status === 'CHANGES_REQUESTED'
+          ? 'Changes Requested by Super Admin'
+          : latestApp.status === 'APPROVED'
+            ? 'Approved — Sign out & sign back in to access your Owner Portal'
+            : latestApp.status.replace(/_/g, ' ')
+      : 'Application Submitted';
 
     return (
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
         <div className="border-b border-secondary-200 pb-5">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary-700">Owner Onboarding Workspace</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-primary-700">Owner Verification Workspace</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Welcome, {user?.name || 'Property Owner'}</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Complete your property verification to unlock room management, student enquiries, and occupancy tracking.
+            Your registration details have been sent to the Super Admin team for verification.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-secondary-200 bg-white p-6 shadow-xs space-y-4">
+        <div className="rounded-2xl border border-secondary-200 bg-white p-6 shadow-xs space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-50 text-primary-700 shrink-0">
                 <Building2 size={22} />
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Application Status</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Verification Status</p>
                 <h2 className="text-lg font-bold text-slate-900 mt-0.5">
-                  {latestApp?.propertyName || 'Your Hostel Property Application'}
+                  {latestApp?.propertyName || 'Your Hostel Property'}
                 </h2>
-                <p className="text-sm font-medium text-primary-700 mt-1">{statusText}</p>
+                <p className={`text-sm font-semibold mt-1 ${isApproved ? 'text-emerald-700' : 'text-primary-700'}`}>
+                  {statusText}
+                </p>
               </div>
             </div>
-            <Link
-              to="/owner/onboarding"
-              className="btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold"
-            >
-              <span>{latestApp ? 'Open Property Onboarding' : 'Start Property Onboarding'}</span>
-              <ArrowRight size={15} />
-            </Link>
+
+            {isApproved && (
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  window.location.href = '/login';
+                }}
+                className="btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold"
+              >
+                <span>Sign in as Verified Owner</span>
+                <ArrowRight size={15} />
+              </button>
+            )}
           </div>
 
-          <div className="rounded-xl bg-sand-50 border border-secondary-200 p-4 text-xs text-slate-700 space-y-1.5">
-            <p className="font-bold text-slate-900">How owner activation works:</p>
-            <p>1. Complete personal, legal, and property address details, then upload at least one room photo.</p>
-            <p>2. Click <strong>Submit application</strong> so our Super Admin team can review your property.</p>
-            <p>3. Once approved, your Owner Workspace unlocks Rooms, Enquiries, Occupants, and Wardens.</p>
+          {latestApp && (
+            <div className="grid gap-4 sm:grid-cols-2 rounded-xl bg-sand-50 border border-secondary-200 p-4 text-xs text-slate-700">
+              <div>
+                <p className="font-bold text-slate-900 mb-1">Submitted Owner &amp; Legal Info</p>
+                <p>{latestApp.personalName} · {latestApp.personalPhone}</p>
+                <p>Legal Entity: {latestApp.legalName || 'Provided'}</p>
+                <p>PAN: {latestApp.panNumber || 'Provided'}</p>
+                <p className="mt-1 font-medium text-slate-800">
+                  Legal Documents Attached: {latestApp.photos.filter((p) => p.documentType === 'LEGAL_DOCUMENT').length}
+                </p>
+              </div>
+              <div>
+                <p className="font-bold text-slate-900 mb-1">Submitted Property Location</p>
+                <p>{latestApp.propertyName}</p>
+                <p>
+                  {[latestApp.addressLine, latestApp.locality, latestApp.city, latestApp.state, latestApp.pinCode]
+                    .filter(Boolean)
+                    .join(', ')}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {latestApp?.status === 'CHANGES_REQUESTED' && (() => {
+            const requestedFields = latestApp.requestedFields ?? [];
+            const requestedTextFields = requestedFields.filter(
+              (f): f is keyof OwnerApplicationPayload => f !== 'legalDocuments' && f !== 'roomPhotos'
+            );
+            const needsLegalDocs = requestedFields.length === 0 || requestedFields.includes('legalDocuments');
+            const needsRoomPhotos = requestedFields.includes('roomPhotos');
+            const activeForm: OwnerApplicationPayload = changeForm ?? {
+              personalName: latestApp.personalName,
+              personalEmail: latestApp.personalEmail,
+              personalPhone: latestApp.personalPhone,
+              legalName: latestApp.legalName,
+              panNumber: latestApp.panNumber,
+              businessRegistrationNumber: latestApp.businessRegistrationNumber,
+              gstNumber: latestApp.gstNumber,
+              propertyName: latestApp.propertyName,
+              addressLine: latestApp.addressLine,
+              locality: latestApp.locality,
+              city: latestApp.city,
+              state: latestApp.state,
+              pinCode: latestApp.pinCode,
+            };
+
+            return (
+              <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 space-y-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-900">Action Required from Super Admin</p>
+                  {latestApp.history
+                    .filter((h) => h.action === 'REQUEST_CHANGES')
+                    .slice(-1)
+                    .map((h) => (
+                      <p key={h.id} className="mt-1 text-sm font-medium text-amber-950">{h.message}</p>
+                    ))}
+                  {requestedFields.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {requestedFields.map((key) => (
+                        <span key={key} className="rounded-full bg-white border border-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                          {OWNER_CHANGE_FIELD_LABELS[key] ?? key}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {requestedTextFields.length > 0 && (
+                  <div className="grid gap-3 sm:grid-cols-2 pt-2 border-t border-amber-200/80">
+                    {requestedTextFields.map((fieldKey) => (
+                      <div key={fieldKey}>
+                        <label className="label text-xs" htmlFor={`change-${fieldKey}`}>
+                          {OWNER_CHANGE_FIELD_LABELS[fieldKey] ?? fieldKey}
+                        </label>
+                        <input
+                          id={`change-${fieldKey}`}
+                          type={fieldKey === 'personalEmail' ? 'email' : fieldKey === 'personalPhone' ? 'tel' : 'text'}
+                          maxLength={fieldKey === 'panNumber' ? 10 : fieldKey === 'gstNumber' ? 15 : fieldKey === 'pinCode' ? 6 : undefined}
+                          className={`input text-xs ${fieldKey === 'panNumber' || fieldKey === 'gstNumber' ? 'uppercase' : ''}`}
+                          value={activeForm[fieldKey] ?? ''}
+                          disabled={resubmitBusy}
+                          onChange={(e) => {
+                            const val = fieldKey === 'panNumber' || fieldKey === 'gstNumber'
+                              ? e.target.value.toUpperCase()
+                              : e.target.value;
+                            setChangeForm({ ...activeForm, [fieldKey]: val });
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {needsLegalDocs && (
+                  <div className="space-y-2 pt-2 border-t border-amber-200/80">
+                    <p className="text-xs font-bold text-slate-900">Upload updated legal documents (PDF or Image, max 5 MB)</p>
+                    <p className="text-[11px] text-slate-600">{LEGAL_DOC_SUPPORTED_PLACEHOLDER}</p>
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf,image/jpeg,image/png,image/webp"
+                      disabled={resubmitBusy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.currentTarget.value = '';
+                        if (!file) return;
+                        const errMsg = validateLegalDocumentFile(file);
+                        if (errMsg) {
+                          setResubmitError(errMsg);
+                          return;
+                        }
+                        setResubmitBusy(true);
+                        setResubmitError('');
+                        setResubmitMessage('');
+                        try {
+                          const updated = await ownerApplicationService.uploadPhoto(latestApp.id, file, 'LEGAL_DOCUMENT');
+                          setOwnerApplications((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+                          setResubmitMessage(`Uploaded "${file.name}". Click "Save & Resubmit" when ready.`);
+                        } catch (err: any) {
+                          setResubmitError(err.response?.data?.message ?? 'Could not upload document.');
+                        } finally {
+                          setResubmitBusy(false);
+                        }
+                      }}
+                      className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-primary-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-primary-800"
+                    />
+                  </div>
+                )}
+
+                {needsRoomPhotos && (
+                  <div className="space-y-2 pt-2 border-t border-amber-200/80">
+                    <p className="text-xs font-bold text-slate-900">Upload updated room photos (JPG, PNG, WebP)</p>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={resubmitBusy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.currentTarget.value = '';
+                        if (!file) return;
+                        setResubmitBusy(true);
+                        setResubmitError('');
+                        setResubmitMessage('');
+                        try {
+                          const updated = await ownerApplicationService.uploadPhoto(latestApp.id, file, 'ROOM_PHOTO');
+                          setOwnerApplications((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+                          setResubmitMessage(`Uploaded room photo "${file.name}". Click "Save & Resubmit" when ready.`);
+                        } catch (err: any) {
+                          setResubmitError(err.response?.data?.message ?? 'Could not upload room photo.');
+                        } finally {
+                          setResubmitBusy(false);
+                        }
+                      }}
+                      className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-primary-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-primary-800"
+                    />
+                  </div>
+                )}
+
+                {resubmitError && <p className="text-xs font-semibold text-red-700">{resubmitError}</p>}
+                {resubmitMessage && <p className="text-xs font-semibold text-emerald-700">{resubmitMessage}</p>}
+                <button
+                  type="button"
+                  disabled={resubmitBusy}
+                  onClick={async () => {
+                    if (requestedTextFields.includes('panNumber') && !/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(activeForm.panNumber.trim())) {
+                      setResubmitError('Enter a valid 10-character PAN number (e.g. ABCDE1234F).');
+                      return;
+                    }
+                    if (requestedTextFields.includes('pinCode') && !/^[1-9][0-9]{5}$/.test(activeForm.pinCode.trim())) {
+                      setResubmitError('Enter a valid 6-digit PIN code.');
+                      return;
+                    }
+                    setResubmitBusy(true);
+                    setResubmitError('');
+                    try {
+                      if (requestedTextFields.length > 0) {
+                        await ownerApplicationService.save(latestApp.id, activeForm);
+                      }
+                      const updated = await ownerApplicationService.submit(latestApp.id);
+                      setOwnerApplications((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+                      setResubmitMessage('Requested changes submitted to Super Admin for verification!');
+                    } catch (err: any) {
+                      setResubmitError(err.response?.data?.message ?? 'Could not resubmit application.');
+                    } finally {
+                      setResubmitBusy(false);
+                    }
+                  }}
+                  className="btn-primary px-4 py-2 text-xs font-bold"
+                >
+                  {resubmitBusy ? 'Resubmitting…' : 'Save & Resubmit Requested Changes'}
+                </button>
+              </div>
+            );
+          })()}
+
+          {latestApp?.status === 'REJECTED' && (
+            <div className="rounded-xl border border-red-200 bg-red-50/60 p-4 space-y-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-red-900">Application Rejected</p>
+                {latestApp.history
+                  .filter((h) => h.action === 'REJECT')
+                  .slice(-1)
+                  .map((h) => (
+                    <p key={h.id} className="mt-1 text-sm text-red-950">{h.message}</p>
+                  ))}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder="Write a clarification reply for the Super Admin..."
+                  className="input flex-1 text-xs"
+                  disabled={resubmitBusy}
+                />
+                <button
+                  type="button"
+                  disabled={resubmitBusy || !replyText.trim()}
+                  onClick={async () => {
+                    setResubmitBusy(true);
+                    setResubmitError('');
+                    try {
+                      const updated = await ownerApplicationService.reply(latestApp.id, replyText.trim());
+                      setOwnerApplications((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+                      setReplyText('');
+                    } catch (err: any) {
+                      setResubmitError(err.response?.data?.message ?? 'Could not send reply.');
+                    } finally {
+                      setResubmitBusy(false);
+                    }
+                  }}
+                  className="btn-primary px-4 py-2 text-xs font-bold shrink-0"
+                >
+                  Send Reply
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-600 space-y-1">
+            <p className="font-semibold text-slate-800">What happens next?</p>
+            <p>
+              Once the Super Admin reviews and approves your property, your account role is automatically upgraded to{' '}
+              <strong>Owner</strong>. Log back in after approval to unlock Rooms, Enquiries, Occupants, and Wardens.
+            </p>
           </div>
         </div>
       </div>
