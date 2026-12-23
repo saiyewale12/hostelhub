@@ -229,10 +229,9 @@ export default function DashboardPage() {
           {latestApp?.status === 'CHANGES_REQUESTED' && (() => {
             const requestedFields = latestApp.requestedFields ?? [];
             const requestedTextFields = requestedFields.filter(
-              (f): f is keyof OwnerApplicationPayload => f !== 'legalDocuments' && f !== 'roomPhotos'
+              (f): f is keyof OwnerApplicationPayload => f !== 'legalDocuments'
             );
             const needsLegalDocs = requestedFields.length === 0 || requestedFields.includes('legalDocuments');
-            const needsRoomPhotos = requestedFields.includes('roomPhotos');
             const activeForm: OwnerApplicationPayload = changeForm ?? {
               personalName: latestApp.personalName,
               personalEmail: latestApp.personalEmail,
@@ -322,35 +321,6 @@ export default function DashboardPage() {
                           setResubmitMessage(`Uploaded "${file.name}". Click "Save & Resubmit" when ready.`);
                         } catch (err: any) {
                           setResubmitError(err.response?.data?.message ?? 'Could not upload document.');
-                        } finally {
-                          setResubmitBusy(false);
-                        }
-                      }}
-                      className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-primary-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-primary-800"
-                    />
-                  </div>
-                )}
-
-                {needsRoomPhotos && (
-                  <div className="space-y-2 pt-2 border-t border-amber-200/80">
-                    <p className="text-xs font-bold text-slate-900">Upload updated room photos (JPG, PNG, WebP)</p>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      disabled={resubmitBusy}
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.currentTarget.value = '';
-                        if (!file) return;
-                        setResubmitBusy(true);
-                        setResubmitError('');
-                        setResubmitMessage('');
-                        try {
-                          const updated = await ownerApplicationService.uploadPhoto(latestApp.id, file, 'ROOM_PHOTO');
-                          setOwnerApplications((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
-                          setResubmitMessage(`Uploaded room photo "${file.name}". Click "Save & Resubmit" when ready.`);
-                        } catch (err: any) {
-                          setResubmitError(err.response?.data?.message ?? 'Could not upload room photo.');
                         } finally {
                           setResubmitBusy(false);
                         }

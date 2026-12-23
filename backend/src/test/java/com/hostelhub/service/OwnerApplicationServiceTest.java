@@ -17,8 +17,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Collections;
 import java.util.List;
@@ -123,6 +125,31 @@ class OwnerApplicationServiceTest {
         assertEquals("ZZZZZ9999Z", updated.panNumber());
         assertEquals("Sunrise Hostel", updated.propertyName());
         assertEquals("Owner Applicant", updated.personalName());
+    }
+
+    @Test
+    void testApprovedApplicationOnlyAllowsSuspend() {
+        application.setStatus(OwnerApplicationStatus.APPROVED);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(admin.getEmail(), "pw", Collections.emptyList())
+        );
+        when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+        when(applications.findById(10L)).thenReturn(Optional.of(application));
+
+        for (String disallowed : List.of("APPROVE", "REQUEST_CHANGES", "REJECT")) {
+            ResponseStatusException ex = assertThrows(
+                    ResponseStatusException.class,
+                    () -> service.decide(10L, new OwnerApplicationDecisionRequest(disallowed, "Note", null))
+            );
+            assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        }
+
+        when(applications.save(any(OwnerApplication.class))).thenAnswer(i -> i.getArgument(0));
+        OwnerApplicationResponse suspended = service.decide(
+                10L,
+                new OwnerApplicationDecisionRequest("SUSPEND", "Policy violation.", null)
+        );
+        assertEquals(OwnerApplicationStatus.SUSPENDED, suspended.status());
     }
 }
 

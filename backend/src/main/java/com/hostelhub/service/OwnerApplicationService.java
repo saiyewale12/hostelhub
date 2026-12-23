@@ -52,7 +52,6 @@ public class OwnerApplicationService {
         map.put("state", "State");
         map.put("pinCode", "PIN Code");
         map.put("legalDocuments", "Legal Verification Documents");
-        map.put("roomPhotos", "Room Photos");
         return Map.copyOf(map);
     }
     private final OwnerApplicationRepository applications;
@@ -245,9 +244,9 @@ public class OwnerApplicationService {
         requireAdminRole(reviewer);
         OwnerApplication app = applications.findById(id).orElseThrow(() -> new ResourceNotFoundException("Application not found."));
         String decision = request.decision().trim().toUpperCase(Locale.ROOT);
-        boolean isSuspendOrChangesOnApproved = app.getStatus() == OwnerApplicationStatus.APPROVED
-                && ("SUSPEND".equals(decision) || "REQUEST_CHANGES".equals(decision));
-        if (!isSuspendOrChangesOnApproved
+        boolean isSuspendOnApproved = app.getStatus() == OwnerApplicationStatus.APPROVED
+                && "SUSPEND".equals(decision);
+        if (!isSuspendOnApproved
                 && app.getStatus() != OwnerApplicationStatus.SUBMITTED
                 && app.getStatus() != OwnerApplicationStatus.PENDING
                 && app.getStatus() != OwnerApplicationStatus.OWNER_REPLIED

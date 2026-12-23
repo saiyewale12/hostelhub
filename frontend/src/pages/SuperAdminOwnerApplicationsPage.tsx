@@ -102,6 +102,7 @@ export default function SuperAdminOwnerApplicationsPage() {
 
   return <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-wider text-primary-700">Super-admin workspace</p><h1 className="mt-1 text-3xl font-bold text-slate-900">Owner onboarding requests</h1><p className="mt-2 text-slate-600">Review owner identity, legal details, property address, room photos, and response history.</p></div><button type="button" className="btn-secondary px-4 py-2" disabled={loading} onClick={() => void load()}>{loading ? 'Loading…' : 'Refresh queue'}</button></header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-wider text-primary-700">Super-admin workspace</p><h1 className="mt-1 text-3xl font-bold text-slate-900">Owner onboarding requests</h1><p className="mt-2 text-slate-600">Review owner identity, legal details, verification documents, property address, and response history.</p></div><button type="button" className="btn-secondary px-4 py-2" disabled={loading} onClick={() => void load()}>{loading ? 'Loading…' : 'Refresh queue'}</button></header>
     <div className="mt-5 flex flex-wrap gap-2" aria-label="Filter requests">{FILTERS.map((item) => <button key={item} type="button" onClick={() => setFilter(item)} aria-pressed={filter === item} className={`rounded-full border px-3 py-2 text-sm font-semibold ${filter === item ? 'border-primary-700 bg-primary-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{LABELS[item]}</button>)}</div>
     {error && <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error} <button onClick={() => void load()} className="ml-2 font-semibold underline">Retry</button></div>}
     {notice && <p role="status" className="mt-4 rounded-xl border border-green-300 bg-green-50 p-4 text-sm text-green-900">{notice}</p>}
@@ -160,6 +161,7 @@ export default function SuperAdminOwnerApplicationsPage() {
         </div>
         <div><h3 className="font-bold text-slate-900">5 · Room photos ({roomPhotos.length})</h3>{roomPhotos.length === 0 ? <p className="mt-2 text-sm text-slate-600">No room photos uploaded.</p> : <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{roomPhotos.map((photo) => <figure key={photo.id} className="overflow-hidden rounded-xl border border-slate-200"><img className="aspect-[4/3] w-full object-cover" src={photoUrls[photo.id]} alt={`${selected.propertyName} room photo: ${photo.originalName}`} loading="lazy"/><figcaption className="truncate p-2 text-xs text-slate-700">{photo.originalName}</figcaption></figure>)}</div>}</div>
         <div><h3 className="font-bold text-slate-900">6 · Request / response history</h3>{selected.history.length === 0 ? <p className="mt-2 text-sm text-slate-600">No review activity recorded.</p> : <ol className="mt-3 space-y-3">{[...selected.history].reverse().map((entry) => <li key={entry.id} className="border-l-2 border-primary-300 pl-3"><p className="text-sm font-semibold text-slate-900">{entry.action.replace(/_/g, ' ')} · {entry.actorName} ({entry.actorRole})</p><p className="mt-1 text-sm text-slate-700">{entry.message}</p><time className="text-xs text-slate-500">{new Date(entry.createdAt).toLocaleString('en-IN')}</time></li>)}</ol>}</div>
+        <div><h3 className="font-bold text-slate-900">5 · Request / response history</h3>{selected.history.length === 0 ? <p className="mt-2 text-sm text-slate-600">No review activity recorded.</p> : <ol className="mt-3 space-y-3">{[...selected.history].reverse().map((entry) => <li key={entry.id} className="border-l-2 border-primary-300 pl-3"><p className="text-sm font-semibold text-slate-900">{entry.action.replace(/_/g, ' ')} · {entry.actorName} ({entry.actorRole})</p><p className="mt-1 text-sm text-slate-700">{entry.message}</p><time className="text-xs text-slate-500">{new Date(entry.createdAt).toLocaleString('en-IN')}</time></li>)}</ol>}</div>
         {(canReview || selected?.status === 'APPROVED') && (
           <div className="border-t border-slate-200 pt-5 space-y-4">
             {selected.requestedFields && selected.requestedFields.length > 0 && (
@@ -175,49 +177,65 @@ export default function SuperAdminOwnerApplicationsPage() {
               </div>
             )}
 
-            <div>
-              <p className="label">Fields / Documents Needing Changes <span className="text-xs font-normal text-slate-500">(required when clicking Request changes)</span></p>
-              <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-slate-200 bg-sand-50/50 p-3.5">
-                {OWNER_CHANGE_FIELD_GROUPS.map((group) => (
-                  <div key={group.group}>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">{group.group}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {group.fields.map((field) => {
-                        const checked = selectedChangeFields.includes(field.key);
-                        return (
-                          <button
-                            key={field.key}
-                            type="button"
-                            disabled={busy}
-                            onClick={() => toggleChangeField(field.key)}
-                            aria-pressed={checked}
-                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
-                              checked
-                                ? 'border-primary-700 bg-primary-700 text-white shadow-2xs'
-                                : 'border-slate-300 bg-white text-slate-700 hover:border-primary-400'
-                            }`}
-                          >
-                            {field.label}
-                          </button>
-                        );
-                      })}
+            {canReview && (
+              <div>
+                <p className="label">Fields / Documents Needing Changes <span className="text-xs font-normal text-slate-500">(required when clicking Request changes)</span></p>
+                <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-slate-200 bg-sand-50/50 p-3.5">
+                  {OWNER_CHANGE_FIELD_GROUPS.map((group) => (
+                    <div key={group.group}>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">{group.group}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {group.fields.map((field) => {
+                          const checked = selectedChangeFields.includes(field.key);
+                          return (
+                            <button
+                              key={field.key}
+                              type="button"
+                              disabled={busy}
+                              onClick={() => toggleChangeField(field.key)}
+                              aria-pressed={checked}
+                              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
+                                checked
+                                  ? 'border-primary-700 bg-primary-700 text-white shadow-2xs'
+                                  : 'border-slate-300 bg-white text-slate-700 hover:border-primary-400'
+                              }`}
+                            >
+                              {field.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <div>
               <label htmlFor="decision-note" className="label">Decision note for owner <span className="text-red-700">*</span></label>
-              <textarea ref={noteRef} id="decision-note" className="input min-h-24" maxLength={2000} value={message} onChange={(event) => { setMessage(event.target.value); if (decisionError) setDecisionError(''); }} placeholder="Explain approval, required corrections, or the rejection reason."/>
+              <textarea
+                ref={noteRef}
+                id="decision-note"
+                className="input min-h-24"
+                maxLength={2000}
+                value={message}
+                onChange={(event) => { setMessage(event.target.value); if (decisionError) setDecisionError(''); }}
+                placeholder={canReview ? 'Explain approval, required corrections, or the rejection reason.' : 'Explain the reason for suspending this approved owner account.'}
+              />
               {decisionError && <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-red-700"><AlertCircle size={14} className="shrink-0" />{decisionError}</p>}
             </div>
 
             <div className="flex flex-wrap gap-3">
-              <button type="button" disabled={busy} className="btn-primary px-4 py-2" onClick={() => void decide('APPROVE')}>{busy ? 'Saving…' : 'Approve & onboard'}</button>
-              <button type="button" disabled={busy} className="btn-secondary px-4 py-2" onClick={() => void decide('REQUEST_CHANGES')}>Request changes</button>
-              <button type="button" disabled={busy} className="rounded-lg border border-red-300 bg-white px-4 py-2 font-semibold text-red-800 hover:bg-red-50" onClick={() => void decide('REJECT')}>Reject</button>
-              <button type="button" disabled={busy} className="rounded-lg border border-amber-300 bg-white px-4 py-2 font-semibold text-amber-800 hover:bg-amber-50" onClick={() => void decide('SUSPEND')}>Suspend</button>
+              {canReview && (
+                <>
+                  <button type="button" disabled={busy} className="btn-primary px-4 py-2" onClick={() => void decide('APPROVE')}>{busy ? 'Saving…' : 'Approve & onboard'}</button>
+                  <button type="button" disabled={busy} className="btn-secondary px-4 py-2" onClick={() => void decide('REQUEST_CHANGES')}>Request changes</button>
+                  <button type="button" disabled={busy} className="rounded-lg border border-red-300 bg-white px-4 py-2 font-semibold text-red-800 hover:bg-red-50" onClick={() => void decide('REJECT')}>Reject</button>
+                </>
+              )}
+              <button type="button" disabled={busy} className="rounded-lg border border-amber-300 bg-white px-4 py-2 font-semibold text-amber-800 hover:bg-amber-50" onClick={() => void decide('SUSPEND')}>
+                {busy && !canReview ? 'Saving…' : 'Suspend'}
+              </button>
             </div>
           </div>
         )}

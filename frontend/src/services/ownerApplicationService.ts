@@ -31,8 +31,7 @@ export type OwnerChangeFieldKey =
   | 'city'
   | 'state'
   | 'pinCode'
-  | 'legalDocuments'
-  | 'roomPhotos';
+  | 'legalDocuments';
 
 export const OWNER_CHANGE_FIELD_GROUPS: Array<{
   group: string;
@@ -67,10 +66,9 @@ export const OWNER_CHANGE_FIELD_GROUPS: Array<{
     ],
   },
   {
-    group: 'Documents & Photos',
+    group: 'Legal Documents',
     fields: [
       { key: 'legalDocuments', label: 'Legal Verification Documents (PDF / Image)' },
-      { key: 'roomPhotos', label: 'Room Photos' },
     ],
   },
 ];

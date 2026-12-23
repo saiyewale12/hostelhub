@@ -1,0 +1,9 @@
+target/
+.m2/
+hs_err_pid*.log
+replay_pid*.log
+*.log
+.env*
+application-local.properties
+application-*.local.properties
+
