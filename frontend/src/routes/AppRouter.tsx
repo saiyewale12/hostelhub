@@ -23,6 +23,7 @@ import AdminBannersPage from '../pages/AdminBannersPage';
 import AdminRoomsPage from '../pages/AdminRoomsPage';
 import AdminReviewsPage from '../pages/AdminReviewsPage';
 import OwnerOnboardingPage from '../pages/OwnerOnboardingPage';
+import OwnerPropertyPage from '../pages/OwnerPropertyPage';
 import OwnerOccupantsPage from '../pages/OwnerOccupantsPage';
 import OwnerWardensPage from '../pages/OwnerWardensPage';
 import OwnerEnquiriesPage from '../pages/OwnerEnquiriesPage';
@@ -82,7 +83,8 @@ const router = createBrowserRouter([
           {
             element: <RoleRoute role="OWNER" />,
             children: [
-              { path: 'onboarding', element: <OwnerOnboardingPage /> },
+              { path: 'onboarding', element: <Navigate to="/owner" replace /> },
+              { path: 'property', element: <OwnerPropertyPage /> },
               { path: 'enquiries', element: <OwnerEnquiriesPage /> },
               { path: 'rooms', element: <RoomsPage /> },
               { path: 'occupants', element: <OwnerOccupantsPage /> },

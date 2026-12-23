@@ -77,6 +77,11 @@ const NAV_ITEMS = [
     icon: <PlusCircle size={20} strokeWidth={2} />,
   },
   {
+    to: '/property',
+    label: 'My Hostel',
+    icon: <Building2 size={20} strokeWidth={2} />,
+  },
+  {
     to: '/admissions',
     label: 'My Admission',
     icon: <Home size={20} strokeWidth={2} />,
@@ -99,8 +104,8 @@ export default function DashboardLayout({ adminPortal = false }: { adminPortal?:
   const panelAccess: Record<string, string[]> = {
     SUPER_ADMIN: ['/dashboard', '/users', '/hostels', '/rooms', '/banners', '/owner-applications', '/reviews'],
     ADMIN: ['/dashboard', '/users', '/hostels', '/rooms', '/banners', '/owner-applications', '/reviews'],
-    OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens', '/onboarding'],
-    ROOM_OWNER: ['/dashboard', '/enquiries', '/rooms', '/occupants', '/wardens', '/onboarding'],
+    OWNER: ['/dashboard', '/property', '/enquiries', '/rooms', '/occupants', '/wardens'],
+    ROOM_OWNER: ['/dashboard', '/property', '/enquiries', '/rooms', '/occupants', '/wardens'],
     PENDING_OWNER: ['/dashboard'],
     WARDEN: ['/dashboard', '/enquiries', '/rooms', '/occupants'],
     STUDENT: ['/dashboard', '/enquiries', '/admissions'],

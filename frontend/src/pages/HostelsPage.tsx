@@ -19,12 +19,12 @@ import {
 } from 'lucide-react';
 
 import hostelPhotoOne from '../assets/hostelpage/hostel-card-1.jpg';
-import hostelPhotoTwo from '../assets/hostelpage/hostel-card-2.jpg';
-import hostelPhotoThree from '../assets/hostelpage/hostel-card-3.jpg';
-import hostelPhotoFour from '../assets/hostelpage/hostel-card-4.jpg';
 import hostelsHeroPhoto from '../assets/hostelpage/hero-building-photo.jpg';
-
-const HOSTEL_PHOTOS = [hostelPhotoOne, hostelPhotoTwo, hostelPhotoThree, hostelPhotoFour];
+import {
+  parseHostelAmenities,
+  resolveHostelImageUrl,
+  type HostelProfile,
+} from '../services/hostelService';
 
 function cleanAddress(address?: string): string {
   if (!address) return 'Location not provided';
@@ -44,7 +44,7 @@ function cleanAddress(address?: string): string {
   return uniqueParts.join(', ') || address;
 }
 
-type HostelListing = { id: number; name: string; address: string };
+type HostelListing = HostelProfile;
 const heroHighlights = [
   { label: 'Browse real listings', icon: CheckCircle2 },
   { label: 'Contact hostel owners', icon: Mail },
@@ -254,24 +254,30 @@ export default function HostelsPage() {
         </div>
       ) : (
         <div className="hostel-card-grid">
-          {filteredHostels.map((hostel, index) => {
+          {filteredHostels.map((hostel) => {
             const isFavorite = favoriteIds.includes(hostel.id);
+            const coverSrc = resolveHostelImageUrl(hostel.imageUrl);
+            const amenities = parseHostelAmenities(hostel.amenities);
             return (
               <article
                 key={hostel.id}
                 className="group flex flex-col overflow-hidden rounded-2xl bg-white border border-slate-200/90 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-primary-300/80"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-                  <img
-                    src={HOSTEL_PHOTOS[index % HOSTEL_PHOTOS.length]}
-                    alt={`Photo of ${hostel.name}`}
-                    loading="lazy"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = hostelPhotoOne;
-                    }}
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent opacity-60" />
+                  {coverSrc ? (
+                    <img
+                      src={coverSrc}
+                      alt={`Photo of ${hostel.name}`}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-sand-100 to-secondary-100 text-primary-700/70">
+                      <Building2 size={36} strokeWidth={1.6} />
+                      <span className="text-xs font-semibold tracking-wide text-slate-600">{hostel.name}</span>
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent pointer-events-none" />
 
                   <div className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-2.5 py-1 text-[11px] font-bold text-emerald-700 shadow-sm border border-emerald-100">
                     <ShieldCheck size={13} className="text-emerald-600" />
@@ -295,6 +301,11 @@ export default function HostelsPage() {
 
                 <div className="p-5 flex flex-col flex-1 justify-between">
                   <div>
+                    {hostel.propertyType && (
+                      <span className="mb-2 inline-block rounded-md bg-primary-50 border border-primary-200/70 px-2 py-0.5 text-[11px] font-bold text-primary-800">
+                        {hostel.propertyType}
+                      </span>
+                    )}
                     <h3 className="font-bold text-lg text-slate-900 group-hover:text-primary-700 transition-colors line-clamp-1">
                       {hostel.name}
                     </h3>
@@ -306,22 +317,26 @@ export default function HostelsPage() {
                       </span>
                     </div>
 
-                    <div className="mt-3.5 flex flex-wrap gap-1.5 text-[11px] font-medium text-slate-600">
-                      <span className="rounded-md bg-secondary-50 border border-secondary-200/60 px-2 py-0.5 text-slate-700">
-                        WiFi Included
-                      </span>
-                      <span className="rounded-md bg-secondary-50 border border-secondary-200/60 px-2 py-0.5 text-slate-700">
-                        Dining / Mess
-                      </span>
-                      <span className="rounded-md bg-secondary-50 border border-secondary-200/60 px-2 py-0.5 text-slate-700">
-                        24/7 Security
-                      </span>
-                    </div>
+                    {hostel.description && (
+                      <p className="mt-2.5 text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                        {hostel.description}
+                      </p>
+                    )}
+
+                    {amenities.length > 0 && (
+                      <div className="mt-3.5 flex flex-wrap gap-1.5 text-[11px] font-medium text-slate-600">
+                        {amenities.slice(0, 4).map((amenity) => (
+                          <span key={amenity} className="rounded-md bg-secondary-50 border border-secondary-200/60 px-2 py-0.5 text-slate-700">
+                            {amenity}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
                     <span className="text-xs font-semibold text-primary-700">
-                      Verified Stay
+                      {hostel.phone || 'Verified Stay'}
                     </span>
                     <Link
                       to={`/hostels/${hostel.id}`}

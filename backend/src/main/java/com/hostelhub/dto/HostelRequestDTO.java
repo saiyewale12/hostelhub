@@ -18,6 +18,11 @@ public class HostelRequestDTO {
     @NotBlank(message = "Address must not be blank")
     private String address;
 
+    private String propertyType;
+    private String description;
+    private String amenities;
+    private String imageUrl;
+
     public HostelRequestDTO() {
     }
 
@@ -58,5 +63,37 @@ public class HostelRequestDTO {
 
     public void setAddress(String address) {
         this.address = address;
+    }
+
+    public String getPropertyType() {
+        return propertyType;
+    }
+
+    public void setPropertyType(String propertyType) {
+        this.propertyType = propertyType;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public String getAmenities() {
+        return amenities;
+    }
+
+    public void setAmenities(String amenities) {
+        this.amenities = amenities;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 }

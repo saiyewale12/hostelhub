@@ -4,21 +4,26 @@ import {
   AlertCircle,
   ArrowLeft,
   BedDouble,
+  Building2,
+  Check,
+  Mail,
   MapPin,
   MessageSquare,
+  Phone,
   ShieldCheck,
-  Wifi,
-  Utensils,
-  Shield,
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import {
+  parseHostelAmenities,
+  resolveHostelImageUrl,
+  type HostelProfile,
+} from '../services/hostelService';
 import type { RoomListing } from '../types';
 import EnquiryModal, { type RoomEnquiryTarget } from '../components/EnquiryModal';
 
-import hostelPhoto1 from '../assets/hostelpage/hostel-card-1.jpg';
 import roomPhoto from '../assets/hostel/room-single.jpg';
 
-type HostelListing = { id: number; name: string; address: string };
+type HostelListing = HostelProfile;
 
 function cleanAddress(addr?: string): string {
   if (!addr) return 'Location details available on enquiry';
@@ -100,6 +105,8 @@ export default function HostelDetailsPage() {
 
   const totalBeds = rooms.reduce((sum, r) => sum + r.capacity, 0);
   const availableBeds = rooms.reduce((sum, r) => sum + r.availableBeds, 0);
+  const coverImageUrl = resolveHostelImageUrl(hostel.imageUrl);
+  const amenitiesList = parseHostelAmenities(hostel.amenities);
 
   return (
     <div className="min-h-screen bg-slate-50/70 pb-20">
@@ -132,26 +139,23 @@ export default function HostelDetailsPage() {
         <section className="overflow-hidden rounded-3xl bg-white border border-slate-200/90 shadow-md mb-10">
           <div className="grid grid-cols-1 lg:grid-cols-12">
             {/* Left Column: Image Showcase */}
-            <div className="lg:col-span-5 relative aspect-[16/11] lg:aspect-auto overflow-hidden bg-slate-900">
-              <img
-                src={hostelPhoto1}
-                alt={`Photo of ${hostel.name}`}
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent pointer-events-none" />
+            <div className="lg:col-span-5 relative aspect-[16/11] lg:aspect-auto overflow-hidden bg-slate-100">
+              {coverImageUrl ? (
+                <img
+                  src={coverImageUrl}
+                  alt={`Photo of ${hostel.name}`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full min-h-[260px] w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-sand-100 to-secondary-100 text-primary-700/70">
+                  <Building2 size={44} strokeWidth={1.6} />
+                  <span className="text-xs font-semibold text-slate-600">No cover photo uploaded yet</span>
+                </div>
+              )}
 
               <div className="absolute top-4 left-4 flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-1 text-xs font-bold text-emerald-800 shadow-sm border border-emerald-200">
                 <ShieldCheck size={14} className="text-emerald-600" />
                 Verified Property
-              </div>
-
-              <div className="absolute bottom-4 left-4 right-4 text-white">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                  Approved Student Residence
-                </span>
-                <p className="text-xs text-slate-200 mt-0.5">
-                  Direct connection with property owner &bull; Zero brokerage
-                </p>
               </div>
             </div>
 
@@ -159,9 +163,11 @@ export default function HostelDetailsPage() {
             <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-primary-50 px-2.5 py-0.5 text-xs font-bold text-primary-800 border border-primary-200/60">
-                    Hostel &amp; PG
-                  </span>
+                  {hostel.propertyType && (
+                    <span className="rounded-md bg-primary-50 px-2.5 py-0.5 text-xs font-bold text-primary-800 border border-primary-200/60">
+                      {hostel.propertyType}
+                    </span>
+                  )}
                   <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                     {rooms.length} Room Type{rooms.length === 1 ? '' : 's'}
                   </span>
@@ -186,29 +192,39 @@ export default function HostelDetailsPage() {
                   <span>{cleanAddress(hostel.address)}</span>
                 </p>
 
-                {/* Key Amenities row */}
-                <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs font-semibold text-slate-700">
-                  <div className="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2">
-                    <Wifi size={15} className="text-primary-700 shrink-0" />
-                    <span>High-Speed Wi-Fi</span>
+                {(hostel.phone || hostel.email) && (
+                  <div className="mt-3 flex flex-wrap gap-4 text-xs font-medium text-slate-700">
+                    {hostel.phone && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Phone size={14} className="text-primary-700" />
+                        {hostel.phone}
+                      </span>
+                    )}
+                    {hostel.email && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Mail size={14} className="text-primary-700" />
+                        {hostel.email}
+                      </span>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2">
-                    <Shield size={15} className="text-primary-700 shrink-0" />
-                    <span>24/7 Security &amp; CCTV</span>
-                  </div>
-                  <div className="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2">
-                    <Utensils size={15} className="text-primary-700 shrink-0" />
-                    <span>Dining &amp; Clean Water</span>
-                  </div>
-                </div>
+                )}
 
-                <div className="mt-5 rounded-2xl bg-secondary-50/70 border border-secondary-200/60 p-4 text-xs text-slate-700">
-                  <p className="font-semibold text-slate-900 mb-0.5">Direct Admission Inquiries:</p>
-                  <p>
-                    Browse available rooms below. Select any room to see complete room specs, photos, rent breakdowns,
-                    or submit an admission enquiry directly to property management.
-                  </p>
-                </div>
+                {hostel.description && (
+                  <div className="mt-4 rounded-2xl bg-secondary-50/70 border border-secondary-200/60 p-4 text-xs leading-relaxed text-slate-700">
+                    {hostel.description}
+                  </div>
+                )}
+
+                {amenitiesList.length > 0 && (
+                  <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs font-semibold text-slate-700">
+                    {amenitiesList.map((amenity) => (
+                      <div key={amenity} className="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2">
+                        <Check size={14} className="text-primary-700 shrink-0" />
+                        <span>{amenity}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">

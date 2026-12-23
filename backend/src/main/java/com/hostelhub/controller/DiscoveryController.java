@@ -49,6 +49,15 @@ public class DiscoveryController {
 
     @GetMapping("/rooms/images/{filename}")
     public ResponseEntity<Resource> getRoomImage(@PathVariable String filename) {
+        return serveStoredImage(filename);
+    }
+
+    @GetMapping("/hostels/images/{filename}")
+    public ResponseEntity<Resource> getHostelImage(@PathVariable String filename) {
+        return serveStoredImage(filename);
+    }
+
+    private ResponseEntity<Resource> serveStoredImage(String filename) {
         try {
             Path path = roomPhotoStorage.resolve(filename);
             Resource resource = new UrlResource(path.toUri());
@@ -146,7 +155,17 @@ public class DiscoveryController {
     }
 
     private HostelListing toHostelListing(Hostel hostel) {
-        return new HostelListing(hostel.getId(), hostel.getName(), hostel.getAddress());
+        return new HostelListing(
+                hostel.getId(),
+                hostel.getName(),
+                hostel.getAddress(),
+                hostel.getPhone(),
+                hostel.getEmail(),
+                hostel.getPropertyType(),
+                hostel.getDescription(),
+                hostel.getAmenities(),
+                hostel.getImageUrl()
+        );
     }
 
     private RoomListing toRoomListing(Room room) {
@@ -171,7 +190,16 @@ public class DiscoveryController {
                 room.getImageUrl());
     }
 
-    public record HostelListing(Long id, String name, String address) { }
+    public record HostelListing(
+            Long id,
+            String name,
+            String address,
+            String phone,
+            String email,
+            String propertyType,
+            String description,
+            String amenities,
+            String imageUrl) { }
 
     public record RoomListing(
             Long id,
